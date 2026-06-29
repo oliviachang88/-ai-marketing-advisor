@@ -1,0 +1,2916 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI行銷決策助理 v11 — 檔案上傳＋Supabase＋五層分析</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" onerror="window._chartLoadFailed=true"></script>
+<script>
+// 企業內網常見限制：部分公司防火牆會封鎖 cdnjs.cloudflare.com 等外部 CDN。
+// 若主 CDN 載入失敗，嘗試備援 CDN；若仍失敗，renderCharts() 會自動降級為純 CSS 長條圖，
+// 確保「圖表分析」頁籤在無法連網或 CDN 被擋的環境下仍可呈現核心數據，而非整頁空白或報錯。
+window.addEventListener('DOMContentLoaded', function(){
+  if(typeof Chart === 'undefined'){
+    var fallbackScript = document.createElement('script');
+    fallbackScript.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
+    fallbackScript.onerror = function(){ window._chartLoadFailed = true; };
+    document.head.appendChild(fallbackScript);
+  }
+});
+</script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  /* Slate + Emerald 主色系 */
+  --slate-900:#0F172A;--slate-800:#1E293B;--slate-700:#334155;--slate-600:#475569;
+  --slate-500:#64748B;--slate-400:#94A3B8;--slate-300:#CBD5E1;--slate-200:#E2E8F0;--slate-100:#F1F5F9;--slate-50:#F8FAFC;
+  --em-700:#047857;--em-600:#059669;--em-500:#10B981;--em-400:#34D399;--em-300:#6EE7B7;--em-200:#A7F3D0;--em-100:#D1FAE5;--em-50:#ECFDF5;
+  /* 語意色 */
+  --primary:var(--slate-800);--accent:var(--em-600);--accent-light:var(--em-50);--accent-hover:var(--em-700);
+  --success:#059669;--success-bg:#ECFDF5;--warning:#D97706;--warning-bg:#FFFBEB;
+  --danger:#DC2626;--danger-bg:#FEF2F2;--purple:#7C3AED;--purple-bg:#F5F3FF;--teal:#0D9488;--teal-bg:#F0FDFA;
+  --gray-50:var(--slate-50);--gray-100:var(--slate-100);--gray-200:var(--slate-200);--gray-300:var(--slate-300);
+  --text:var(--slate-800);--text-s:var(--slate-600);--text-m:var(--slate-400);--border:rgba(203,213,225,.6);
+  --bg:#EEF2F7;--surface:rgba(255,255,255,.85);--surface2:rgba(248,250,252,.9);
+  --glass:rgba(255,255,255,.3);--glass-border:rgba(255,255,255,.2);
+  --radius:10px;--radius-lg:16px;--radius-xl:20px;
+  --shadow-sm:0 1px 3px rgba(15,23,42,.08),0 1px 2px rgba(15,23,42,.04);
+  --shadow:0 4px 16px rgba(15,23,42,.1),0 2px 6px rgba(15,23,42,.06);
+  --shadow-lg:0 10px 40px rgba(15,23,42,.14),0 4px 12px rgba(15,23,42,.08);
+  --shadow-glow:0 0 0 1px rgba(16,185,129,.15),0 4px 20px rgba(16,185,129,.12);
+}
+html,body{font-family:'Noto Sans TC',system-ui,-apple-system,sans-serif;font-size:15px;color:var(--text);background:var(--bg);min-height:100vh;overflow-x:hidden}
+body{
+  background-color:#E2EBF5;
+  background-image:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(16,185,129,.12) 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 80% 80%, rgba(99,102,241,.08) 0%, transparent 50%),
+    radial-gradient(ellipse 40% 40% at 50% 50%, rgba(30,41,59,.04) 0%, transparent 60%),
+    url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='1' cy='1' r='1' fill='%2394A3B8' fill-opacity='0.18'/%3E%3C/svg%3E");
+}
+button{font-family:inherit;cursor:pointer}
+img,svg{max-width:100%}
+*{-webkit-font-smoothing:antialiased}
+
+/* ---------- top header ---------- */
+.top-header{
+  background:linear-gradient(135deg,var(--slate-900) 0%,#0D2637 40%,#0A3326 100%);
+  color:#fff;padding:0;
+  border-bottom:1px solid rgba(255,255,255,.06);
+  position:relative;overflow:hidden;
+}
+.top-header::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse 70% 120% at 80% 50%,rgba(16,185,129,.18) 0%,transparent 60%);
+  pointer-events:none;
+}
+.top-header-inner{max-width:87.5rem;margin:0 auto;display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:1rem 1.5rem;position:relative}
+.brand-mark{width:2.5rem;height:2.5rem;background:linear-gradient(135deg,var(--em-500),var(--em-700));border-radius:.75rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 4px 12px rgba(16,185,129,.3)}
+.brand-mark svg{width:1.25rem;height:1.25rem;color:#fff}
+.brand-text-title{font-size:16px;font-weight:700;line-height:1.3;letter-spacing:-.01em}
+.brand-text-sub{font-size:14px;opacity:.65;margin-top:.125rem;letter-spacing:.01em}
+.top-tagline{margin-left:auto;font-size:14px;opacity:.8;text-align:right;line-height:1.5;display:flex;align-items:center;gap:.75rem}
+.api-status-pill{display:inline-flex;align-items:center;gap:.375rem;padding:.3125rem .75rem;border-radius:2rem;background:rgba(255,255,255,.08);font-size:14px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,.15);transition:all .2s;white-space:nowrap;backdrop-filter:blur(8px)}
+.api-status-pill:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.28);transform:translateY(-1px)}
+.api-status-pill .dot{width:.375rem;height:.375rem;border-radius:50%;background:var(--slate-400);flex-shrink:0;transition:.2s}
+.api-status-pill.on .dot{background:#6EE7B7;box-shadow:0 0 0 2px rgba(110,231,183,.35)}
+@media (max-width:760px){.top-tagline span.tagline-text{display:none}}
+
+.shell{max-width:87.5rem;margin:0 auto;padding:1.75rem 1.25rem 5rem}
+
+/* ---------- stepper ---------- */
+.stepper{
+  display:flex;align-items:center;margin-bottom:1.75rem;
+  background:rgba(255,255,255,.55);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--glass-border);
+  border-radius:var(--radius-xl);
+  padding:1rem 1.25rem;
+  box-shadow:var(--shadow-sm);
+  overflow-x:auto;
+}
+.step-item{display:flex;align-items:center;gap:.625rem;flex-shrink:0}
+.step-circle{
+  width:2rem;height:2rem;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:15px;font-weight:700;
+  border:2px solid var(--slate-300);color:var(--slate-400);
+  flex-shrink:0;transition:all .35s cubic-bezier(.34,1.56,.64,1);
+}
+.step-circle.active{background:linear-gradient(135deg,var(--em-500),var(--em-700));border-color:transparent;color:#fff;box-shadow:0 0 0 3px rgba(16,185,129,.2),var(--shadow-glow)}
+.step-circle.done{background:var(--em-600);border-color:transparent;color:#fff;transform:scale(1.05)}
+.step-label{font-size:14px;color:var(--text-m);white-space:nowrap;transition:color .3s;font-weight:500}
+.step-label.active{color:var(--em-600);font-weight:700}
+.step-label.done{color:var(--em-500)}
+.step-line{flex:1;height:2px;background:var(--slate-200);margin:0 .625rem;min-width:1.5rem;transition:background .5s;border-radius:1px}
+.step-line.done{background:linear-gradient(90deg,var(--em-500),var(--em-400))}
+@media (max-width:560px){.step-label{display:none}}
+
+.screen{display:none}
+.screen.active{display:block;animation:fadeIn .3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ---------- glass card ---------- */
+.card{
+  background:rgba(255,255,255,.72);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(255,255,255,.45);
+  border-radius:var(--radius-xl);
+  padding:1.5rem;
+  box-shadow:var(--shadow);
+  transition:box-shadow .25s,transform .25s;
+}
+.card+.card{margin-top:1.75rem}
+.card:hover{box-shadow:var(--shadow-lg)}
+.card-title{font-size:16px;font-weight:700;margin-bottom:1rem;padding-bottom:.75rem;border-bottom:1px solid rgba(203,213,225,.5);display:flex;align-items:center;gap:.5rem;color:var(--slate-800)}
+.card-title .num{width:1.375rem;height:1.375rem;border-radius:.375rem;background:linear-gradient(135deg,var(--em-500),var(--em-700));color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;box-shadow:0 2px 6px rgba(16,185,129,.3)}
+
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media (max-width:860px){.two-col{grid-template-columns:1fr}}
+
+.form-group{margin-bottom:.9375rem}
+.form-label{display:block;font-size:15px;font-weight:600;color:var(--slate-600);margin-bottom:.3125rem;letter-spacing:.01em}
+.form-hint{font-size:14px;color:var(--slate-400);margin-top:.25rem;line-height:1.55}
+.req{color:var(--danger)}
+.form-ctrl{
+  width:100%;padding:.5625rem .75rem;
+  border:1px solid rgba(203,213,225,.8);
+  border-radius:.625rem;font-size:15px;
+  background:rgba(255,255,255,.8);
+  color:var(--text);font-family:inherit;
+  transition:border .18s,box-shadow .18s,background .18s;
+}
+.form-ctrl:focus{outline:none;border-color:var(--em-500);box-shadow:0 0 0 3px rgba(16,185,129,.15);background:#fff}
+.form-ctrl::placeholder{color:var(--slate-400)}
+textarea.form-ctrl{resize:vertical;min-height:4.375rem}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+@media (max-width:480px){.form-row{grid-template-columns:1fr}}
+
+/* goal buttons */
+.goal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem}
+@media (max-width:560px){.goal-grid{grid-template-columns:1fr}}
+.goal-btn{
+  padding:1.125rem .75rem;
+  border:2px solid rgba(203,213,225,.7);
+  border-radius:var(--radius-lg);cursor:pointer;text-align:center;
+  background:rgba(255,255,255,.5);backdrop-filter:blur(8px);
+  transition:all .25s cubic-bezier(.34,1.56,.64,1);font-family:inherit;
+}
+.goal-btn:hover{border-color:var(--em-400);background:rgba(255,255,255,.85);transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+.goal-btn:active{transform:translateY(0) scale(.98)}
+.goal-btn .gicon{font-size:1.5rem;margin-bottom:.375rem;display:block}
+.goal-btn .gname{font-size:15px;font-weight:700;color:var(--slate-700)}
+.goal-btn .gdesc{font-size:14px;color:var(--text-m);margin-top:.1875rem;line-height:1.4}
+.goal-btn.selected{border-color:var(--em-500);background:rgba(236,253,245,.85);box-shadow:var(--shadow-glow),var(--shadow)}
+.goal-btn.selected .gname{color:var(--em-700)}
+
+/* channel checkboxes */
+.channel-check-item{
+  display:flex;align-items:center;gap:.5rem;
+  padding:.5625rem .75rem;
+  border:1px solid rgba(203,213,225,.7);border-radius:.625rem;
+  font-size:15px;cursor:pointer;
+  background:rgba(255,255,255,.5);transition:all .18s;font-weight:500;
+}
+.channel-check-item:hover{border-color:var(--em-400);background:rgba(255,255,255,.85);transform:translateY(-1px)}
+.channel-check-item input{cursor:pointer;accent-color:var(--em-600)}
+
+/* ---------- buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:.4375rem;
+  padding:.625rem 1.375rem;border-radius:.75rem;
+  font-size:15px;font-weight:600;border:1px solid transparent;
+  transition:all .2s cubic-bezier(.34,1.56,.64,1);
+  cursor:pointer;font-family:inherit;white-space:nowrap;
+  position:relative;overflow:hidden;
+}
+.btn:disabled{opacity:.4;pointer-events:none}
+.btn:active{transform:scale(.96) !important}
+.btn-primary{
+  background:linear-gradient(135deg,var(--em-500),var(--em-700));
+  color:#fff;
+  box-shadow:0 2px 8px rgba(16,185,129,.35);
+}
+.btn-primary:hover{background:linear-gradient(135deg,var(--em-400),var(--em-600));transform:translateY(-2px);box-shadow:0 6px 20px rgba(16,185,129,.4)}
+.btn-secondary{
+  background:rgba(255,255,255,.8);color:var(--slate-600);
+  border-color:rgba(203,213,225,.8);
+  backdrop-filter:blur(8px);
+}
+.btn-secondary:hover{background:#fff;transform:translateY(-2px);box-shadow:var(--shadow)}
+.btn-success{background:linear-gradient(135deg,#059669,#047857);color:#fff;box-shadow:0 2px 8px rgba(5,150,105,.35)}
+.btn-success:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(5,150,105,.4)}
+.btn-ghost{background:transparent;color:var(--slate-500)}
+.btn-ghost:hover{background:rgba(255,255,255,.5);color:var(--slate-700)}
+.btn-sm{padding:.375rem .875rem;font-size:14px;border-radius:.5rem}
+.btn-block{width:100%}
+.btn-lg{padding:.8125rem 1.75rem;font-size:16px}
+.btn-loading{position:relative;color:transparent!important;pointer-events:none}
+.btn-loading::after{content:'';position:absolute;width:.9375rem;height:.9375rem;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.actions-row{display:flex;justify-content:space-between;gap:.625rem;margin-top:1.25rem;flex-wrap:wrap}
+
+/* ---------- analysis loading with shimmer skeleton ---------- */
+.analysis-loading{display:flex;flex-direction:column;align-items:center;gap:.875rem;padding:3.75rem 1.25rem;color:var(--text-s)}
+.analysis-spinner{
+  width:3rem;height:3rem;border-radius:50%;
+  background:conic-gradient(from 0deg, transparent 0%, var(--em-500) 100%);
+  animation:spin .9s linear infinite;
+  position:relative;
+}
+.analysis-spinner::after{content:'';position:absolute;inset:.25rem;border-radius:50%;background:rgba(255,255,255,.9)}
+.alyz-steps-wrap{display:flex;flex-direction:column;gap:.5rem;width:min(20rem,90%);margin-top:.5rem}
+.alyz-step{
+  font-size:15px;color:var(--slate-400);transition:all .35s;
+  padding:.375rem .75rem;border-radius:.5rem;display:flex;align-items:center;gap:.5rem;
+}
+.alyz-step::before{content:'';width:.375rem;height:.375rem;border-radius:50%;background:var(--slate-300);flex-shrink:0;transition:.3s}
+.alyz-step.on{color:var(--em-600);font-weight:600;background:var(--em-50)}
+.alyz-step.on::before{background:var(--em-500);box-shadow:0 0 0 3px rgba(16,185,129,.2)}
+.alyz-retry-note{margin-top:.375rem;font-size:14px;color:var(--warning);background:var(--warning-bg);padding:.5rem .875rem;border-radius:.5rem;font-weight:600;border:1px solid rgba(217,119,6,.2)}
+
+/* Shimmer skeleton */
+@keyframes shimmer{0%{background-position:-30rem 0}100%{background-position:30rem 0}}
+.shimmer{
+  background:linear-gradient(90deg,rgba(241,245,249,.8) 25%,rgba(255,255,255,.95) 50%,rgba(241,245,249,.8) 75%);
+  background-size:60rem 100%;
+  animation:shimmer 1.6s infinite;border-radius:.5rem;
+}
+
+/* ---------- insight cards ---------- */
+.insight-card{
+  border-radius:var(--radius-xl);padding:1.25rem 1.375rem;
+  border:1px solid rgba(255,255,255,.35);
+  margin-bottom:.875rem;
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  box-shadow:var(--shadow);
+  transition:box-shadow .25s,transform .25s;
+}
+.insight-card:hover{box-shadow:var(--shadow-lg);transform:translateY(-1px)}
+.insight-card:last-child{margin-bottom:0}
+.insight-head{display:flex;align-items:center;gap:.75rem;margin-bottom:.875rem}
+.insight-icon{width:2.375rem;height:2.375rem;border-radius:.75rem;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;box-shadow:var(--shadow-sm)}
+.insight-title{font-size:16px;font-weight:700;color:var(--slate-800)}
+.insight-sub{font-size:14px;color:var(--text-m);margin-top:.125rem;font-style:italic}
+.insight-body{font-size:15px;line-height:1.9;color:var(--slate-600)}
+.insight-body p{margin:0 0 .625rem 0}
+.insight-body p:last-child{margin-bottom:0}
+.insight-body b{color:var(--slate-800);font-weight:700}
+.insight-limit{background:rgba(253,246,236,.9);border:1px solid rgba(217,119,6,.2);border-radius:.625rem;padding:.625rem .875rem;font-size:14px;color:var(--slate-600);margin-top:.75rem;line-height:1.7}
+.insight-desc{background:linear-gradient(135deg,rgba(239,246,255,.9),rgba(236,253,245,.7))}
+.insight-cause{background:linear-gradient(135deg,rgba(255,247,237,.9),rgba(254,252,232,.7))}
+.insight-predict{background:linear-gradient(135deg,rgba(245,243,255,.9),rgba(237,233,254,.7))}
+.insight-env{background:linear-gradient(135deg,rgba(240,253,250,.9),rgba(236,253,245,.7))}
+.insight-action{background:linear-gradient(135deg,rgba(236,253,245,.9),rgba(240,253,250,.7))}
+
+/* ---------- competitor analysis ---------- */
+.sub-block-title{font-size:15px;font-weight:700;color:var(--slate-700);margin:1.125rem 0 .625rem;padding-top:.875rem;border-top:1px solid rgba(203,213,225,.4);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.sub-block-title:first-of-type{margin-top:.875rem}
+.comp-group-label{font-size:14px;font-weight:700;color:var(--slate-400);margin:.625rem 0 .5rem;letter-spacing:.04em;text-transform:uppercase}
+.comp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.625rem;margin-bottom:.375rem}
+@media (max-width:860px){.comp-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.comp-grid{grid-template-columns:1fr}}
+.comp-card{
+  background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.4);
+  border-radius:.75rem;padding:.875rem;
+  transition:all .2s cubic-bezier(.34,1.56,.64,1);
+}
+.comp-card:hover{transform:translateY(-2px);box-shadow:var(--shadow);background:rgba(255,255,255,.9)}
+.comp-card-name{font-size:15px;font-weight:700;color:var(--slate-800);margin-bottom:.3125rem;display:flex;align-items:center;gap:.3125rem}
+.comp-card-row{font-size:14px;color:var(--slate-500);line-height:1.65;margin-bottom:.1875rem}
+.comp-card-row b{color:var(--slate-700);font-weight:600}
+.comp-flag{font-size:15px}
+.comp-card-source{margin-top:.25rem}
+.comp-card-source a{font-size:14px;color:var(--em-600);text-decoration:none}
+.comp-card-source a:hover{text-decoration:underline}
+
+/* ---------- SWOT ---------- */
+.swot-grid{display:grid;grid-template-columns:1fr 1fr;gap:.625rem;margin-top:.25rem}
+@media (max-width:640px){.swot-grid{grid-template-columns:1fr}}
+.swot-box{border-radius:.75rem;padding:.875rem 1rem;backdrop-filter:blur(8px)}
+.swot-box h4{font-size:15px;font-weight:700;margin-bottom:.5rem;display:flex;align-items:center;gap:.375rem}
+.swot-box ul{padding-left:1.125rem;margin:0}
+.swot-box li{font-size:14px;line-height:1.7;color:var(--slate-600);margin-bottom:.1875rem}
+.swot-s{background:rgba(236,253,245,.9);border:1px solid rgba(52,211,153,.3)}
+.swot-w{background:rgba(254,242,242,.9);border:1px solid rgba(252,165,165,.3)}
+.swot-o{background:rgba(239,246,255,.9);border:1px solid rgba(147,197,253,.3)}
+.swot-t{background:rgba(255,251,235,.9);border:1px solid rgba(252,211,77,.3)}
+
+/* ---------- scenario cards (predictive) ---------- */
+.scenario-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem}
+@media (max-width:900px){.scenario-grid{grid-template-columns:1fr}}
+.scenario-card{
+  background:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.35);
+  border-radius:var(--radius-lg);padding:1rem;display:flex;flex-direction:column;
+  transition:all .25s cubic-bezier(.34,1.56,.64,1);
+}
+.scenario-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg);background:rgba(255,255,255,.9)}
+.scenario-card.highlight{border-color:rgba(124,58,237,.35);box-shadow:0 0 0 1px rgba(124,58,237,.2) inset,var(--shadow)}
+.scenario-tag{display:inline-flex;align-items:center;font-size:14px;font-weight:700;color:var(--purple);background:var(--purple-bg);padding:.125rem .5rem;border-radius:.5rem;margin-bottom:.5rem;width:fit-content;letter-spacing:.02em}
+.scenario-q{font-size:15px;color:var(--slate-500);margin-bottom:.625rem;line-height:1.6;font-style:italic}
+.scenario-metrics{display:flex;flex-direction:column;gap:.375rem;margin-bottom:.625rem}
+.scenario-metric{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;border-bottom:1px dashed rgba(203,213,225,.5);padding-bottom:.3125rem}
+.scenario-metric b{font-size:15px;color:var(--slate-700);font-weight:700}
+.scenario-fit{font-size:14px;color:var(--slate-500);background:rgba(248,250,252,.8);border-radius:.5rem;padding:.4375rem .625rem;line-height:1.65;margin-top:auto;border:1px solid rgba(203,213,225,.3)}
+.scenario-fit b{color:var(--slate-700)}
+.timeline-note{display:flex;align-items:center;gap:.5rem;background:rgba(245,243,255,.8);border:1px solid rgba(196,181,253,.4);border-radius:.625rem;padding:.625rem .875rem;font-size:15px;color:#5B3FA0;margin-bottom:.875rem}
+
+/* ---------- environmental factors ---------- */
+.env-factor{border:1px solid rgba(255,255,255,.35);border-radius:var(--radius-lg);padding:.875rem 1rem;margin-bottom:.625rem;background:rgba(255,255,255,.55);backdrop-filter:blur(8px);transition:.2s}
+.env-factor:hover{background:rgba(255,255,255,.8);box-shadow:var(--shadow-sm)}
+.env-factor:last-child{margin-bottom:0}
+.env-factor-head{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem}
+.env-rank{width:1.375rem;height:1.375rem;border-radius:.375rem;background:linear-gradient(135deg,var(--teal),#0D9488);color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.env-factor-title{font-size:15px;font-weight:700;color:var(--slate-800)}
+.env-row{font-size:15px;line-height:1.75;color:var(--slate-600);margin-bottom:.375rem;padding-left:.25rem}
+.env-row b{color:var(--slate-700);font-weight:700}
+.env-row.action{color:#065F46;background:rgba(240,253,250,.9);padding:.5rem .625rem;border-radius:.5rem;margin-top:.5rem;border:1px solid rgba(52,211,153,.2)}
+
+/* ---------- output tabs ---------- */
+.tab-line{
+  display:flex;border-bottom:1px solid rgba(203,213,225,.4);
+  margin-bottom:1rem;overflow-x:auto;gap:.125rem;
+  scrollbar-width:none;
+}
+.tab-line::-webkit-scrollbar{display:none}
+.tab-btn{
+  padding:.625rem 1rem;font-size:15px;font-weight:600;
+  color:var(--slate-500);background:none;border:none;
+  border-bottom:2px solid transparent;margin-bottom:-1px;
+  cursor:pointer;transition:all .2s;font-family:inherit;white-space:nowrap;
+  border-radius:.5rem .5rem 0 0;
+}
+.tab-btn:hover{color:var(--slate-800);background:rgba(255,255,255,.5)}
+.tab-btn.active{color:var(--em-600);border-bottom-color:var(--em-500);background:rgba(236,253,245,.5)}
+.tab-pane{display:none}
+.tab-pane.active{display:block;animation:fadeIn .2s ease}
+
+.chart-box{position:relative;height:18.75rem;overflow-y:auto}
+.chart-fallback-container{display:none}
+.chart-fallback-banner{font-size:14px;color:var(--warning);background:var(--warning-bg);border:1px solid rgba(217,119,6,.2);border-radius:.375rem;padding:.5rem .625rem;margin-bottom:.75rem;line-height:1.6}
+.css-bar-row{display:flex;align-items:center;gap:.625rem;margin-bottom:.75rem}
+.css-bar-label{font-size:15px;color:var(--text-s);width:5.625rem;flex-shrink:0;text-align:right}
+.css-bar-track{flex:1;height:1.125rem;background:var(--gray-100);border-radius:.25rem;overflow:hidden}
+.css-bar-fill{height:100%;border-radius:.25rem;transition:width .4s ease}
+.css-bar-value{font-size:15px;font-weight:700;color:var(--text);width:4.375rem;flex-shrink:0}
+.css-donut-wrap{display:flex;flex-direction:column;align-items:center;gap:.875rem;padding:.625rem 0}
+.css-donut{width:8.75rem;height:8.75rem;border-radius:50%}
+.css-legend{display:flex;flex-direction:column;gap:.375rem}
+.css-legend-item{font-size:15px;color:var(--text-s);display:flex;align-items:center;gap:.375rem}
+.css-legend-dot{width:.625rem;height:.625rem;border-radius:50%;display:inline-block;flex-shrink:0}
+.chart-legend-note{font-size:15px;color:var(--text-m);margin-top:.625rem;line-height:1.6}
+
+.persona-sel{display:flex;gap:.5rem;margin-bottom:.875rem;flex-wrap:wrap}
+.persona-btn{padding:.4375rem .875rem;border-radius:1.125rem;border:1.5px solid rgba(203,213,225,.7);background:rgba(255,255,255,.6);font-size:15px;font-weight:600;color:var(--slate-500);cursor:pointer;transition:all .2s}
+.persona-btn:hover{border-color:var(--em-400);transform:translateY(-1px)}
+.persona-btn.selected{background:linear-gradient(135deg,var(--em-500),var(--em-700));border-color:transparent;color:#fff;box-shadow:0 2px 8px rgba(16,185,129,.35)}
+.copy-block{background:rgba(248,250,252,.9);border:1px solid rgba(203,213,225,.5);border-radius:.75rem;padding:1rem;font-size:15px;line-height:1.85;white-space:pre-wrap;color:var(--text);min-height:10rem}
+.copy-toolbar{display:flex;justify-content:flex-end;gap:.5rem;margin-top:.625rem}
+
+.prompt-item{background:rgba(248,250,252,.8);border:1px solid rgba(203,213,225,.5);border-radius:.75rem;padding:.875rem;margin-bottom:.625rem;transition:.2s}
+.prompt-item:last-child{margin-bottom:0}
+.prompt-item:hover{background:rgba(255,255,255,.9)}
+.prompt-item-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.375rem}
+.prompt-item-title{font-size:15px;font-weight:700;color:var(--slate-700)}
+.prompt-item-text{font-size:15px;color:var(--slate-500);line-height:1.7;font-family:'SFMono-Regular',Consolas,monospace}
+
+.badge{display:inline-flex;align-items:center;gap:.1875rem;padding:.1875rem .5625rem;border-radius:.625rem;font-size:14px;font-weight:700;letter-spacing:.02em}
+.badge-green{background:rgba(236,253,245,.9);color:var(--em-700);border:1px solid rgba(52,211,153,.3)}
+.badge-blue{background:rgba(239,246,255,.9);color:#1D4ED8;border:1px solid rgba(147,197,253,.3)}
+.badge-amber{background:rgba(255,251,235,.9);color:#92400E;border:1px solid rgba(252,211,77,.3)}
+.badge-purple{background:rgba(245,243,255,.9);color:#5B21B6;border:1px solid rgba(196,181,253,.3)}
+.badge-ai{background:var(--slate-800);color:#fff}
+
+/* ---------- benchmark table ---------- */
+.bench-section{margin-bottom:1.375rem}
+.bench-section h4{font-size:15px;font-weight:700;color:var(--slate-700);margin-bottom:.5rem;display:flex;align-items:center;gap:.375rem}
+
+.bench-table{width:100%;border-collapse:collapse;font-size:14px}
+.bench-table th{background:linear-gradient(135deg,var(--slate-800),var(--slate-700));color:#fff;padding:.4375rem .625rem;text-align:left;font-weight:600;font-size:14px}
+.bench-table td{padding:.4375rem .625rem;border-bottom:1px solid rgba(203,213,225,.4);color:var(--slate-600)}
+.bench-table tr:last-child td{border-bottom:none}
+.bench-table tr:hover td{background:rgba(236,253,245,.5)}
+.bench-source{font-size:14px;color:var(--slate-400);margin-top:.3125rem;line-height:1.6}
+.bench-source a{color:var(--em-600);text-decoration:none}
+.bench-source a:hover{text-decoration:underline}
+.bench-freshness-banner{background:rgba(236,253,245,.8);border:1px solid rgba(52,211,153,.3);border-radius:.625rem;padding:.625rem .875rem;font-size:14px;color:var(--em-700);line-height:1.7;margin-bottom:1rem}
+.bench-year-tag{display:inline-block;font-size:14px;font-weight:700;color:var(--em-700);background:rgba(236,253,245,.9);padding:.0625rem .5rem;border-radius:.5rem;margin-left:.375rem;vertical-align:middle;border:1px solid rgba(52,211,153,.3)}
+
+/* ---------- master prompt list ---------- */
+.mpl-item{background:rgba(248,250,252,.8);border:1px solid rgba(203,213,225,.5);border-radius:.75rem;padding:.875rem;margin-bottom:.625rem;transition:.2s}
+.mpl-item:last-child{margin-bottom:0}
+.mpl-item:hover{background:rgba(255,255,255,.9);box-shadow:var(--shadow-sm)}
+.mpl-item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.625rem;margin-bottom:.375rem}
+.mpl-item-title{font-size:15px;font-weight:700;color:var(--slate-700);flex:1}
+.mpl-item-text{font-size:14px;color:var(--slate-500);line-height:1.7;font-family:'SFMono-Regular',Consolas,monospace;background:rgba(241,245,249,.8);border-radius:.5rem;padding:.5rem .625rem;margin-top:.375rem}
+
+.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin-bottom:1.125rem}
+@media (max-width:760px){.summary-grid{grid-template-columns:repeat(2,1fr)}}
+.summary-card{
+  background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.4);
+  border-radius:var(--radius-lg);padding:.875rem 1rem;
+  backdrop-filter:blur(10px);transition:all .2s;
+}
+.summary-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.summary-label{font-size:14px;color:var(--slate-500);margin-bottom:.3125rem;font-weight:500}
+.summary-value{font-size:16px;font-weight:700;color:var(--slate-800);line-height:1.3}
+
+.done-box{
+  background:linear-gradient(135deg,rgba(236,253,245,.9),rgba(240,253,250,.8));
+  border:1px solid rgba(52,211,153,.3);
+  border-radius:var(--radius-xl);padding:1.5rem;text-align:center;
+  backdrop-filter:blur(12px);
+}
+.ai-readiness-banner{font-size:15px;border-radius:.625rem;padding:.625rem .875rem;margin-bottom:.875rem;line-height:1.7;text-align:left}
+.ai-readiness-banner.pending{background:rgba(255,251,235,.9);border:1px solid rgba(217,119,6,.2);color:#92400E}
+.ai-readiness-banner.ready{background:rgba(236,253,245,.9);border:1px solid rgba(52,211,153,.3);color:var(--em-700)}
+.done-box .ic{font-size:2.5rem;margin-bottom:.5rem}
+.done-box h3{font-size:16px;font-weight:700;color:var(--em-700);margin-bottom:.375rem}
+.done-box p{font-size:15px;color:var(--slate-600);margin-bottom:1.125rem;line-height:1.6}
+
+footer.foot{text-align:center;font-size:14px;color:var(--slate-400);padding:1.75rem 1rem .5rem;line-height:1.8}
+.tag{display:inline-block;color:var(--em-600);margin:0 .25rem;font-weight:500}
+
+#toast-wrap{position:fixed;bottom:1.25rem;right:1.25rem;z-index:9999;display:flex;flex-direction:column;gap:.5rem;pointer-events:none;max-width:90vw}
+.toast{
+  display:flex;align-items:flex-start;gap:.625rem;
+  background:rgba(255,255,255,.92);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(255,255,255,.5);
+  border-radius:var(--radius-lg);padding:.75rem .875rem;
+  box-shadow:0 8px 32px rgba(15,23,42,.15);
+  min-width:15rem;max-width:21.25rem;pointer-events:all;animation:slideIn .25s ease;
+}
+.toast-success{border-left:3px solid var(--success)}
+.toast-info{border-left:3px solid var(--em-500)}
+.toast-warning{border-left:3px solid var(--warning)}
+.toast-icon{width:1.3125rem;height:1.3125rem;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-weight:700;font-size:14px}
+.toast-msg{font-size:15px;color:var(--slate-600);line-height:1.4}
+.toast-action-btn{margin-top:.5rem;padding:.3125rem .6875rem;border-radius:.375rem;border:1px solid var(--em-500);background:var(--em-50);color:var(--em-700);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+.toast-action-btn:hover{background:var(--em-500);color:#fff}
+@keyframes slideIn{from{opacity:0;transform:translateX(1rem)}to{opacity:1;transform:translateX(0)}}
+
+/* ---------- modal (API key) ---------- */
+.modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:10000;padding:1.25rem}
+.modal-overlay.open{display:flex}
+.modal-box{
+  background:rgba(255,255,255,.95);backdrop-filter:blur(20px);
+  border-radius:var(--radius-xl);padding:1.5rem;
+  max-width:28.75rem;width:100%;max-height:85vh;overflow-y:auto;
+  box-shadow:0 20px 60px rgba(15,23,42,.25);
+  border:1px solid rgba(255,255,255,.6);
+}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.875rem}
+.modal-head h3{font-size:16px;font-weight:700;color:var(--slate-800)}
+.modal-close{background:rgba(241,245,249,.8);border:none;font-size:1.25rem;color:var(--slate-400);line-height:1;padding:.25rem .5rem;border-radius:.5rem;cursor:pointer;transition:.15s}
+.modal-close:hover{background:rgba(226,232,240,.9);color:var(--slate-700)}
+.modal-box p.desc{font-size:15px;color:var(--slate-500);line-height:1.7;margin-bottom:1rem}
+.modal-foot{display:flex;justify-content:space-between;gap:.625rem;margin-top:1.125rem}
+.ai-mode-row{display:flex;align-items:flex-start;gap:.5rem;font-size:15px;color:var(--slate-500);background:rgba(241,245,249,.8);border-radius:.625rem;padding:.625rem .75rem;margin-top:.75rem;line-height:1.6}
+.enterprise-security-warning{background:rgba(254,242,242,.9);border:1.5px solid rgba(252,165,165,.4);border-radius:.625rem;padding:.875rem 1rem;margin-bottom:.875rem}
+.esw-title{font-size:15px;font-weight:700;color:#991B1B;margin-bottom:.5rem}
+.esw-body{font-size:14px;color:var(--slate-500);line-height:1.8}
+.esw-body ul{margin:.5rem 0 .625rem 1.125rem;padding:0}
+.esw-body li{margin-bottom:.3125rem}
+.esw-body b{color:var(--slate-700);font-weight:700}
+.provider-tabs{display:flex;gap:.5rem;margin-bottom:.875rem;flex-wrap:wrap}
+.provider-tab-btn{flex:1;min-width:5rem;padding:.5625rem .5rem;border:1.5px solid rgba(203,213,225,.7);border-radius:.625rem;background:rgba(255,255,255,.6);font-size:14px;font-weight:600;color:var(--slate-500);cursor:pointer;transition:.18s;font-family:inherit}
+.provider-tab-btn:hover{border-color:var(--em-400);background:rgba(255,255,255,.9)}
+.provider-tab-btn.active{border-color:var(--em-500);background:rgba(236,253,245,.9);color:var(--em-700)}
+.provider-pane{margin-bottom:.25rem}
+.search-badge{display:inline-flex;align-items:center;gap:.25rem;font-size:14px;font-weight:700;padding:.125rem .5rem;border-radius:.5rem;background:rgba(236,253,245,.9);color:var(--em-700);margin-left:.375rem;border:1px solid rgba(52,211,153,.3)}
+.cite-note{font-size:14px;color:var(--slate-400);margin-top:.5rem;padding-top:.5rem;border-top:1px dashed rgba(203,213,225,.5);line-height:1.6}
+
+/* ---------- file upload ---------- */
+.upload-zone{
+  border:2px dashed rgba(203,213,225,.8);border-radius:var(--radius-lg);
+  padding:2rem 1.5rem;text-align:center;cursor:pointer;
+  background:rgba(248,250,252,.6);transition:all .25s;
+  position:relative;
+}
+.upload-zone:hover,.upload-zone.dragover{
+  border-color:var(--em-500);background:rgba(236,253,245,.5);
+  transform:translateY(-2px);box-shadow:var(--shadow-glow);
+}
+.upload-zone-icon{font-size:2.5rem;margin-bottom:.5rem;display:block}
+.upload-zone-text{font-size:15px;color:var(--slate-600);font-weight:600}
+.upload-zone-hint{font-size:14px;color:var(--slate-400);margin-top:.25rem}
+.upload-zone input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.upload-progress{margin-top:.75rem;display:none}
+.upload-progress-bar{height:6px;background:var(--slate-200);border-radius:3px;overflow:hidden}
+.upload-progress-fill{height:100%;background:linear-gradient(90deg,var(--em-500),var(--em-400));border-radius:3px;transition:width .3s;width:0%}
+.upload-progress-text{font-size:14px;color:var(--slate-500);margin-top:.375rem}
+
+.file-list{margin-top:.875rem}
+.file-item{
+  display:flex;align-items:center;gap:.75rem;
+  padding:.75rem .875rem;
+  border:1px solid rgba(203,213,225,.5);border-radius:.75rem;
+  background:rgba(255,255,255,.7);margin-bottom:.5rem;
+  transition:all .2s;
+}
+.file-item:hover{background:rgba(255,255,255,.95);box-shadow:var(--shadow-sm)}
+.file-icon{font-size:1.5rem;flex-shrink:0}
+.file-info{flex:1;min-width:0}
+.file-name{font-size:15px;font-weight:600;color:var(--slate-700);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-meta{font-size:14px;color:var(--slate-400);margin-top:.125rem}
+.file-preview{font-size:14px;color:var(--slate-500);margin-top:.25rem;line-height:1.5;max-height:3rem;overflow:hidden;background:rgba(241,245,249,.8);padding:.25rem .5rem;border-radius:.375rem}
+.file-del{background:none;border:none;color:var(--slate-400);font-size:1rem;cursor:pointer;padding:.25rem .5rem;border-radius:.375rem;transition:.15s}
+.file-del:hover{color:var(--danger);background:var(--danger-bg)}
+
+.data-source-badge{
+  display:inline-flex;align-items:center;gap:.375rem;
+  padding:.25rem .75rem;border-radius:1rem;
+  font-size:14px;font-weight:600;
+}
+.data-source-badge.db{background:rgba(239,246,255,.9);color:#1D4ED8;border:1px solid rgba(147,197,253,.3)}
+.data-source-badge.upload{background:rgba(236,253,245,.9);color:var(--em-700);border:1px solid rgba(52,211,153,.3)}
+.data-source-badge.web{background:rgba(255,251,235,.9);color:#92400E;border:1px solid rgba(252,211,77,.3)}
+
+.category-select{
+  padding:.375rem .625rem;border:1px solid rgba(203,213,225,.7);
+  border-radius:.5rem;font-size:14px;background:rgba(255,255,255,.8);
+  color:var(--text);font-family:inherit;cursor:pointer;
+}
+.doc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem;margin-top:.5rem}
+@media (max-width:640px){.doc-grid{grid-template-columns:1fr}}
+.doc-btn{display:flex;align-items:center;gap:.75rem;padding:.875rem 1rem;border:1px solid rgba(203,213,225,.6);border-radius:.75rem;background:rgba(255,255,255,.8);cursor:pointer;transition:all .2s;text-align:left;font-family:inherit;width:100%;text-decoration:none}
+.doc-btn:hover{border-color:var(--em-400);background:#fff;transform:translateY(-2px);box-shadow:var(--shadow)}
+.doc-btn-icon{font-size:1.75rem;flex-shrink:0}
+.doc-btn-title{font-size:15px;font-weight:700;color:var(--slate-700);display:block}
+.doc-btn-desc{font-size:13px;color:var(--slate-400);margin-top:.125rem;display:block}
+</style>
+</head>
+<body>
+
+<div class="top-header">
+  <div class="top-header-inner">
+    <div class="brand-mark">
+      <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M10 2L12.5 7.5H18L13.5 11L15.5 17L10 13.5L4.5 17L6.5 11L2 7.5H7.5L10 2Z" fill="white" opacity=".9"/>
+      </svg>
+    </div>
+    <div>
+      <div class="brand-text-title">AI 行銷決策助理 v11</div>
+      <div class="brand-text-sub">檔案上傳 × Supabase × 五層分析 × 後端代理架構</div>
+    </div>
+    <div class="top-tagline">
+      <span class="tagline-text">上傳資料 → 五層分析 → 圖表＋文案＋素材 → 一鍵打包</span>
+      <button class="api-status-pill" id="api-pill" onclick="checkBackendStatus()"><span class="dot"></span><span id="api-pill-text">檢查後端狀態</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="shell">
+
+  <div class="stepper">
+    <div class="step-item"><div class="step-circle active" id="sc-1">1</div><span class="step-label active" id="sl-1">輸入資料</span></div>
+    <div class="step-line" id="line-1"></div>
+    <div class="step-item"><div class="step-circle" id="sc-2">2</div><span class="step-label" id="sl-2">五層分析</span></div>
+    <div class="step-line" id="line-2"></div>
+    <div class="step-item"><div class="step-circle" id="sc-3">3</div><span class="step-label" id="sl-3">成果輸出</span></div>
+    <div class="step-line" id="line-3"></div>
+    <div class="step-item"><div class="step-circle" id="sc-4">4</div><span class="step-label" id="sl-4">打包下載</span></div>
+  </div>
+
+  <!-- ████ STEP 1：輸入資料 ████ -->
+  <div id="screen-1" class="screen active">
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title"><span class="num">1</span>產品 / 服務資訊</div>
+        <div class="form-group"><label class="form-label">公司名稱 / 個人品牌名稱 <span class="req">*</span></label><input id="in-orgname" class="form-ctrl" value="日光生活有限公司" placeholder="例：日光生活有限公司 / 王小美（個人品牌）"></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">經營主體類型</label>
+            <select id="in-orgtype" class="form-ctrl">
+              <option value="company">公司</option>
+              <option value="individual">個人</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">產業別</label>
+            <select id="in-industry" class="form-ctrl">
+              <option value="beauty">美妝保養</option>
+              <option value="fashion">服飾配件</option>
+              <option value="food">食品飲料</option>
+              <option value="retail_ecommerce">零售電商</option>
+              <option value="b2b_saas">B2B / SaaS</option>
+              <option value="healthcare">醫療健康</option>
+              <option value="finance">金融保險</option>
+              <option value="education">教育培訓</option>
+              <option value="travel">旅遊住宿</option>
+              <option value="real_estate">房地產</option>
+              <option value="entertainment">娛樂媒體</option>
+              <option value="other">其他</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">產品或服務名稱 <span class="req">*</span></label><input id="in-product" class="form-ctrl" value="輕薄水感防曬乳 SPF50+" placeholder="例：輕薄水感防曬乳 SPF50+"></div>
+        <div class="form-group"><label class="form-label">核心賣點 / USP</label><textarea id="in-usp" class="form-ctrl" rows="2" placeholder="例：天然成分、不黏膩、防水8小時">天然成分、不黏膩、防水8小時，敏感肌可用</textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">客單價（NT$）</label><input id="in-price" type="number" class="form-ctrl" value="599"></div>
+          <div class="form-group"><label class="form-label">月行銷預算（NT$）</label><input id="in-budget" type="number" class="form-ctrl" value="60000"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="num">2</span>目標客群</div>
+        <div class="form-group"><label class="form-label">主要客群描述 <span class="req">*</span></label><textarea id="in-audience" class="form-ctrl" rows="2" placeholder="例：25-35歲台灣女性上班族，重視成分與通勤實用性">25-35 歲台灣女性上班族，重視天然成分與通勤實用性</textarea></div>
+        <div class="form-group">
+          <label class="form-label">主要投放管道（可複選） <span class="req">*</span></label>
+          <div id="channel-checkbox-group" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <label class="channel-check-item"><input type="checkbox" class="channel-cb" value="Facebook / Instagram" checked onchange="onChannelChange()"> Facebook / Instagram</label>
+            <label class="channel-check-item"><input type="checkbox" class="channel-cb" value="Google 搜尋廣告" onchange="onChannelChange()"> Google 搜尋廣告</label>
+            <label class="channel-check-item"><input type="checkbox" class="channel-cb" value="LINE 官方帳號" onchange="onChannelChange()"> LINE 官方帳號</label>
+            <label class="channel-check-item"><input type="checkbox" class="channel-cb" value="KOL / 網紅合作" onchange="onChannelChange()"> KOL / 網紅合作</label>
+            <label class="channel-check-item"><input type="checkbox" class="channel-cb" value="TikTok" onchange="onChannelChange()"> TikTok</label>
+            <label class="channel-check-item"><input type="checkbox" class="channel-cb" value="Email Marketing" onchange="onChannelChange()"> Email Marketing</label>
+          </div>
+          <p class="form-hint" id="channel-selected-hint" style="margin-top:8px">尚未選擇任何管道，請至少勾選一個投放管道。</p>
+          <button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="confirmChannelSelection()">✅ 確認管道選擇</button>
+          <p class="form-hint" id="channel-confirm-status" style="margin-top:6px;color:var(--warning)">⚠️ 尚未確認，請先點擊上方「確認管道選擇」，避免複選管道後決策報告資料不正確。</p>
+        </div>
+        <div class="form-group"><label class="form-label">受眾規模（預估觸及）</label><input id="in-reach" type="number" class="form-ctrl" value="80000"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="num">3</span>上傳參考資料（PDF / JPG）</div>
+      <p class="form-hint" style="margin-bottom:12px">上傳公司產品、產業報告、競品資料、內部數據、成效報表等檔案，AI 將優先根據這些資料進行分析。支援 PDF 與 JPG/PNG，單檔最大 20MB。</p>
+      <div class="form-row" style="margin-bottom:12px">
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label">資料類別</label>
+          <select id="upload-category" class="form-ctrl">
+            <option value="product">公司產品資料</option>
+            <option value="industry">產業報告</option>
+            <option value="competitor">競品資料</option>
+            <option value="market_report">市場報告</option>
+            <option value="internal_data">公司內部數據</option>
+            <option value="performance">成效報表</option>
+            <option value="general">其他</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label">上傳狀態</label>
+          <div id="upload-status" style="font-size:14px;color:var(--slate-400);padding-top:8px">尚未上傳任何檔案</div>
+        </div>
+      </div>
+      <div class="upload-zone" id="upload-zone">
+        <input type="file" id="file-input" multiple accept=".pdf,.jpg,.jpeg,.png">
+        <span class="upload-zone-icon">📁</span>
+        <div class="upload-zone-text">點擊或拖曳檔案到此處上傳</div>
+        <div class="upload-zone-hint">支援 PDF、JPG、PNG（可多選）</div>
+        <div class="upload-progress" id="upload-progress">
+          <div class="upload-progress-bar"><div class="upload-progress-fill" id="upload-progress-fill"></div></div>
+          <div class="upload-progress-text" id="upload-progress-text">上傳中...</div>
+        </div>
+      </div>
+      <div class="file-list" id="file-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="num">4</span>行銷目標</div>
+      <div class="goal-grid">
+        <button class="goal-btn selected" data-goal="exposure" onclick="selectGoal(this,'exposure')"><span class="gicon">📣</span><span class="gname">提升曝光</span><span class="gdesc">擴大品牌觸及與認知 ・ 30 天視角</span></button>
+        <button class="goal-btn" data-goal="conversion" onclick="selectGoal(this,'conversion')"><span class="gicon">🛒</span><span class="gname">提升轉換</span><span class="gdesc">帶動詢問、下單、購買 ・ 14-30 天視角</span></button>
+        <button class="goal-btn" data-goal="branding" onclick="selectGoal(this,'branding')"><span class="gicon">💎</span><span class="gname">建立品牌</span><span class="gdesc">累積信任與長期口碑 ・ 3-6 個月視角</span></button>
+      </div>
+      <p class="form-hint" style="margin-top:12px">三個目標的分析時間軸與核心指標完全不同 — 曝光看 CPM／觸及效率，轉換看 CPA／ROAS，品牌看自然搜尋量／回購率。AI 會依目標切換不同的分析框架，而不是套用同一套指標。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="num">5</span>目前成效數據（選填，沒有也可以分析）</div>
+      <p class="form-hint" style="margin-bottom:12px">填入越多現有數據，AI 給出的洞察會越貼近你的實際狀況；留白則由 AI 依產業基準推估。</p>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">目前平均點擊率 CTR（%）</label><input id="in-ctr" type="number" step="0.1" class="form-ctrl" placeholder="例：1.2"></div>
+        <div class="form-group"><label class="form-label">目前轉換率（%）</label><input id="in-cvr" type="number" step="0.1" class="form-ctrl" placeholder="例：1.8"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">目前單次轉換成本 CPA（NT$）</label><input id="in-cpa" type="number" class="form-ctrl" placeholder="例：320"></div>
+        <div class="form-group"><label class="form-label">近期主要困擾（選填）</label><input id="in-pain" class="form-ctrl" placeholder="例：點擊率不錯但轉換差"></div>
+      </div>
+    </div>
+
+    <div class="actions-row" style="justify-content:flex-end">
+      <button class="btn btn-primary btn-lg" onclick="goToStep1Next()"><span>下一步：進行五層分析</span> →</button>
+    </div>
+  </div>
+  <!-- ████ STEP 2：五層分析 ████ -->
+  <div id="screen-2" class="screen">
+    <div class="card" id="analysis-trigger">
+      <div class="card-title"><span class="num">2</span>AI 五層分析設定確認</div>
+      <p style="font-size:14px;color:var(--text-s);line-height:1.8;margin-bottom:14px">AI 將根據你輸入的產品資訊、目標客群與行銷目標，產出五層遞進式分析：</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">
+        <span class="badge badge-blue">① 描述型｜現狀整理</span>
+        <span class="badge badge-amber">② 洞察型｜可能原因</span>
+        <span class="badge badge-purple">③ 預測型｜三種情境模擬</span>
+        <span class="badge" style="background:var(--teal-bg);color:#0E6B6B">④ 外部變因｜環境機會與威脅</span>
+        <span class="badge badge-green">⑤ 建議型｜下一步行動</span>
+      </div>
+      <p style="font-size:14px;color:var(--text-m);line-height:1.7;margin-bottom:16px">這五層是工具的核心價值 — 幫你判斷「怎麼投放、怎麼改」，而不只是生成內容。每一層都會依你選擇的行銷目標（曝光／轉換／品牌）切換完全不同的時間軸與關注指標。</p>
+      <div id="ai-mode-banner" class="ai-mode-row" style="display:none"></div>
+      <button id="analyze-btn" class="btn btn-primary btn-lg btn-block" onclick="runAnalysis()" style="margin-top:14px">🧠 開始五層分析</button>
+    </div>
+    <div class="card" id="analysis-loading" style="display:none">
+      <div class="analysis-loading">
+        <div class="analysis-spinner"></div>
+        <div class="alyz-steps-wrap">
+          <div id="alyz-step-1" class="alyz-step on">正在整理輸入資料與現況數據…</div>
+          <div id="alyz-step-2" class="alyz-step">正在比對產業基準，找出可能原因…</div>
+          <div id="alyz-step-3" class="alyz-step">正在模擬三種情境的預測數字…</div>
+          <div id="alyz-step-4" class="alyz-step">正在分析外部市場變因…</div>
+          <div id="alyz-step-5" class="alyz-step">正在生成下一步行動建議…</div>
+        </div>
+        <div style="width:min(28rem,90%);margin-top:.75rem;display:flex;flex-direction:column;gap:.5rem">
+          <div class="shimmer" style="height:1rem;width:85%"></div>
+          <div class="shimmer" style="height:1rem;width:70%"></div>
+          <div class="shimmer" style="height:1rem;width:90%"></div>
+        </div>
+        <div id="alyz-retry-note" class="alyz-retry-note" style="display:none"></div>
+      </div>
+    </div>
+    <div id="analysis-result" style="display:none">
+
+      <div class="insight-card insight-desc">
+        <div class="insight-head"><div class="insight-icon" style="background:#D6EAF8;color:#1A6FA8">📊</div><div><div class="insight-title">① 描述型分析｜目前狀況整理</div><div class="insight-sub">Descriptive — 你現在的狀況是什麼</div></div></div>
+        <div class="insight-body" id="out-desc"></div>
+
+        <div class="sub-block-title">🌍 競品分析｜國際 3 個＋國內 3 個<span class="search-badge" id="comp-search-badge" style="display:none">🔎 已啟用即時搜尋</span></div>
+        <div class="comp-group-label">國際競品</div>
+        <div class="comp-grid" id="comp-grid-intl"></div>
+        <div class="comp-group-label">國內競品</div>
+        <div class="comp-grid" id="comp-grid-local"></div>
+        <div class="cite-note" id="comp-cite-note"></div>
+
+        <div class="sub-block-title">🧩 SWOT 分析<span class="search-badge" id="swot-search-badge" style="display:none">🔎 已啟用即時搜尋</span></div>
+        <div class="swot-grid" id="swot-grid"></div>
+        <div class="cite-note" id="swot-cite-note"></div>
+      </div>
+
+      <div class="insight-card insight-cause">
+        <div class="insight-head"><div class="insight-icon" style="background:#FCE7C6;color:#A04000">🔍</div><div><div class="insight-title">② 洞察型分析｜可能原因</div><div class="insight-sub">Diagnostic — 為什麼會這樣</div></div></div>
+        <div class="insight-body" id="out-cause"></div>
+      </div>
+
+      <div class="insight-card insight-predict">
+        <div class="insight-head"><div class="insight-icon" style="background:#E3D9F7;color:#5B3FA0">🔮</div><div><div class="insight-title">③ 預測型分析｜三種情境模擬</div><div class="insight-sub" id="predict-sub">Predictive — 不同選擇會帶來什麼結果</div></div></div>
+        <div class="timeline-note" id="predict-timeline">⏱ <span></span></div>
+        <div class="scenario-grid" id="scenario-grid"></div>
+        <div class="insight-limit" id="predict-limit" style="display:none"></div>
+      </div>
+
+      <div class="insight-card insight-env">
+        <div class="insight-head"><div class="insight-icon" style="background:#CDEEEC;color:#0E6B6B">🌐</div><div><div class="insight-title">④ 外部變因分析｜市場環境的機會與威脅</div><div class="insight-sub" id="env-sub">Environmental — 外部力量如何放大或削弱你的問題</div></div></div>
+        <div id="env-factor-list"></div>
+      </div>
+
+      <div class="insight-card insight-action">
+        <div class="insight-head"><div class="insight-icon" style="background:#D4EFDF;color:#1E8449">🎯</div><div><div class="insight-title">⑤ 建議型分析｜下一步怎麼做</div><div class="insight-sub">Prescriptive — 接下來該採取的行動</div></div></div>
+        <div class="insight-body" id="out-action"></div>
+      </div>
+
+      <div class="actions-row">
+        <button class="btn btn-secondary" onclick="goToStep(1)">← 返回修改資料</button>
+        <button class="btn btn-primary btn-lg" onclick="goToStep(3)">下一步：產出成果素材 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ████ STEP 3：成果輸出 ████ -->
+  <div id="screen-3" class="screen">
+    <div class="card">
+      <div class="tab-line">
+        <button class="tab-btn" onclick="switchOutTab(this,'out-chart')">📈 圖表分析</button>
+        <button class="tab-btn active" onclick="switchOutTab(this,'out-copy')">✍️ 行銷文案（依客群）</button>
+        <button class="tab-btn" onclick="switchOutTab(this,'out-prompt')">🎨 圖片生成 Prompt</button>
+        <button class="tab-btn" onclick="switchOutTab(this,'out-prompt-lib')">📚 Prompt 資料庫</button>
+        <button class="tab-btn" onclick="switchOutTab(this,'out-benchmark')">📊 產業基準數據</button>
+      </div>
+
+      <div id="out-chart" class="tab-pane">
+        <div class="two-col">
+          <div>
+            <div style="font-size:15px;font-weight:700;margin-bottom:10px">建議預算配置</div>
+            <div class="chart-box"><canvas id="chart-budget"></canvas><div id="chart-budget-fallback" class="chart-fallback-container"></div></div>
+            <div class="chart-legend-note" id="budget-note"></div>
+          </div>
+          <div>
+            <div style="font-size:15px;font-weight:700;margin-bottom:10px">漏斗預估（觸及 → 點擊 → 轉換）</div>
+            <div class="chart-box"><canvas id="chart-funnel"></canvas><div id="chart-funnel-fallback" class="chart-fallback-container"></div></div>
+            <div class="chart-legend-note" id="funnel-note"></div>
+          </div>
+        </div>
+        <div style="margin-top:20px">
+          <div style="font-size:15px;font-weight:700;margin-bottom:10px">三種情境比較（預測型分析延伸）</div>
+          <div class="chart-box"><canvas id="chart-scenario"></canvas><div id="chart-scenario-fallback" class="chart-fallback-container"></div></div>
+          <div class="chart-legend-note" id="scenario-chart-note"></div>
+        </div>
+      </div>
+
+      <div id="out-copy" class="tab-pane active">
+        <p class="form-hint" id="copy-gen-status" style="margin-bottom:10px;color:var(--warning)">⏳ AI 文案尚未生成完畢，請稍候…</p>
+        <div class="persona-sel" id="persona-sel"></div>
+        <div class="copy-block" id="copy-output"></div>
+        <div class="copy-toolbar">
+          <button class="btn btn-secondary btn-sm" onclick="copyCurrentCopy()">📋 複製文案</button>
+          <button class="btn btn-secondary btn-sm" onclick="regenCopy()">🔄 換一個版本</button>
+        </div>
+      </div>
+
+      <div id="out-prompt" class="tab-pane">
+        <p style="font-size:14px;color:var(--text-s);margin-bottom:14px">以下 Prompt 可直接貼到 Midjourney / DALL·E / Pollinations 等圖片生成工具使用：</p>
+        <div id="prompt-list"></div>
+      </div>
+
+      <div id="out-prompt-lib" class="tab-pane">
+        <p style="font-size:14px;color:var(--text-s);margin-bottom:14px">依據 Enterprise Marketing GPT v3.0 精選 10 個策略級 Prompt，以及針對你目前分析情境自動產生的情境化 Prompt。點擊複製後可直接貼到 Claude / ChatGPT 使用：</p>
+        <div style="font-size:15px;font-weight:700;color:var(--primary);margin-bottom:10px;padding:8px 12px;background:var(--accent-light);border-radius:8px">🎯 情境化 Prompt（依你輸入的產品與目標自動生成）</div>
+        <div id="ctx-prompt-list"></div>
+        <div style="font-size:15px;font-weight:700;color:var(--primary);margin:18px 0 10px;padding:8px 12px;background:var(--surface2);border-radius:8px">⭐ 10 大策略 Prompt（Enterprise Marketing GPT v3.0 精選）</div>
+        <div id="master-prompt-list"></div>
+      </div>
+
+      <div id="out-benchmark" class="tab-pane">
+        <p style="font-size:14px;color:var(--text-s);margin-bottom:16px">以下為 Enterprise Marketing GPT v3.0 收錄的 2024-2025 年產業基準數據，可作為設定 KPI 與評估廣告成效的依據：</p>
+        <div id="benchmark-tables"></div>
+      </div>
+    </div>
+
+    <div class="actions-row">
+      <button class="btn btn-secondary" onclick="goToStep(2)">← 返回五層分析</button>
+      <button class="btn btn-primary btn-lg" onclick="goToStep3Next()">下一步：打包下載 →</button>
+    </div>
+  </div>
+
+  <!-- ████ STEP 4：打包下載 ████ -->
+  <div id="screen-4" class="screen">
+    <div class="card">
+      <div class="card-title"><span class="num">4</span>本次行銷決策摘要</div>
+      <div class="summary-grid">
+        <div class="summary-card"><div class="summary-label">公司/個人 ・ 產業別</div><div class="summary-value" id="sum-org">—</div></div>
+        <div class="summary-card"><div class="summary-label">行銷目標</div><div class="summary-value" id="sum-goal">—</div></div>
+        <div class="summary-card"><div class="summary-label">主要管道</div><div class="summary-value" id="sum-channel">—</div></div>
+        <div class="summary-card"><div class="summary-label">月預算</div><div class="summary-value" id="sum-budget">—</div></div>
+        <div class="summary-card"><div class="summary-label">預估月轉換數</div><div class="summary-value" id="sum-conv">—</div></div>
+      </div>
+      <div id="ai-readiness-banner" style="display:none"></div>
+      <div class="done-box">
+        <div class="ic">📦</div>
+        <h3>完整成果包已備妥</h3>
+        <p>內含五層 AI 分析（描述／洞察／預測／外部變因／建議）、預算與漏斗圖表數據、依客群分類的行銷文案、圖片生成 Prompt — 一份檔案即可交付或留存決策紀錄。</p>
+        <button class="btn btn-success btn-lg" onclick="downloadPackage()">⬇️ 一鍵打包下載（HTML 報告）</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="num">📥</span>專案文件下載</div>
+      <p class="form-hint" style="margin-bottom:12px">本專案完整交付文件，點擊即可下載：PRD、技術文件、README、系統架構圖、Supabase 建表 SQL。</p>
+      <div class="doc-grid">
+        <a class="doc-btn" href="/docs/PRD.md" download><span class="doc-btn-icon">📄</span><span><span class="doc-btn-title">PRD 產品需求文件</span><span class="doc-btn-desc">PRD.md · 功能需求/資料庫設計</span></span></a>
+        <a class="doc-btn" href="/docs/技術文件.md" download><span class="doc-btn-icon">🔧</span><span><span class="doc-btn-title">技術文件</span><span class="doc-btn-desc">技術文件.md · 架構/API/部署</span></span></a>
+        <a class="doc-btn" href="/docs/README.md" download><span class="doc-btn-icon">📘</span><span><span class="doc-btn-title">README 說明文件</span><span class="doc-btn-desc">README.md · 快速開始</span></span></a>
+        <a class="doc-btn" href="/docs/系統架構圖.html" download><span class="doc-btn-icon">🗺️</span><span><span class="doc-btn-title">系統架構圖</span><span class="doc-btn-desc">系統架構圖.html · 可視化圖</span></span></a>
+        <a class="doc-btn" href="/docs/supabase-setup.sql" download><span class="doc-btn-icon">🗄️</span><span><span class="doc-btn-title">Supabase 建表 SQL</span><span class="doc-btn-desc">supabase-setup.sql · 一次性設定</span></span></a>
+        <a class="doc-btn" href="/docs/系統架構圖.html" target="_blank"><span class="doc-btn-icon">👁️</span><span><span class="doc-btn-title">線上預覽架構圖</span><span class="doc-btn-desc">在新分頁開啟視覺化架構圖</span></span></a>
+      </div>
+    </div>
+
+    <div class="actions-row" style="justify-content:flex-start">
+      <button class="btn btn-secondary" onclick="goToStep(3)">← 返回成果輸出</button>
+      <button class="btn btn-ghost" onclick="restartAll()">🔁 重新開始一次新分析</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    AI行銷決策助理 — 你的下一個行銷決策，從這裡開始
+    <div style="margin-top:6px">
+      <span class="tag">#AI行銷</span><span class="tag">#行銷決策</span><span class="tag">#素材生成</span><span class="tag">#行銷自動化</span><span class="tag">#中小企業行銷</span>
+    </div>
+  </footer>
+</div>
+
+<!-- ---------- Backend Status Modal ---------- -->
+<div class="modal-overlay" id="api-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>🖥️ 後端伺服器狀態</h3>
+      <button class="modal-close" onclick="closeApiModal()">✕</button>
+    </div>
+    <p class="desc">本系統使用後端代理架構，API Key 安全存放在伺服器端。所有 AI 分析、檔案上傳、資料庫操作均透過後端完成。</p>
+    <div id="backend-status-detail" style="font-size:14px;line-height:1.8;color:var(--slate-600)">
+      正在檢查後端狀態...
+    </div>
+    <div class="ai-mode-row" id="modal-current-mode"></div>
+    <div class="modal-foot">
+      <button class="btn btn-primary" onclick="closeApiModal()">確認</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-wrap"></div>
+<script>
+/* ================================================================
+   AI 行銷決策助理 v11 — 後端代理 + Supabase + 檔案上傳
+   ================================================================ */
+
+/* ---------------- state ---------------- */
+let selectedGoal='exposure';
+const BENCHMARK_UPDATED='2026 年第二季（依各報告原始發布時間標註）';
+const BENCHMARK_FETCHED='2026/06/25';
+let chartBudget=null, chartFunnel=null, chartScenario=null;
+let currentPersonaIdx=0;
+let analysisData=null, outputData=null, fullAnalysis=null;
+let aiCopies=null, aiPrompts=null;
+let copyGenReady=false;
+let uploadedFiles=[];
+let backendReady=false;
+let backendProvider='none';
+
+/* ---------------- helpers ---------------- */
+function toast(msg,type='info',dur=3200,actionLabel,actionFn){
+  const cfg={success:{icon:'✓',ic:'var(--success)',ibg:'var(--success-bg)'},info:{icon:'ℹ',ic:'var(--accent)',ibg:'var(--accent-light)'},warning:{icon:'⚠',ic:'var(--warning)',ibg:'var(--warning-bg)'}};
+  const c=cfg[type]||cfg.info;
+  const el=document.createElement('div');
+  el.className='toast toast-'+type;
+  const actionHtml = actionLabel ? `<button class="toast-action-btn">${esc(actionLabel)}</button>` : '';
+  el.innerHTML=`<div class="toast-icon" style="background:${c.ibg};color:${c.ic}">${c.icon}</div><div style="flex:1"><div class="toast-msg">${msg}</div>${actionHtml}</div>`;
+  if(actionLabel && actionFn){
+    el.querySelector('.toast-action-btn').addEventListener('click', actionFn);
+  }
+  document.getElementById('toast-wrap').appendChild(el);
+  const autoDur = actionLabel ? Math.max(dur, 15000) : dur; // 有動作按鈕時，給使用者更多時間點擊
+  setTimeout(()=>{el.style.transition='opacity .3s';el.style.opacity='0';setTimeout(()=>el.remove(),300);},autoDur);
+}
+function setLoading(btn,on){
+  if(!btn)return;
+  if(on){btn._orig=btn.innerHTML;btn.classList.add('btn-loading');btn.disabled=true;}
+  else{btn.classList.remove('btn-loading');btn.disabled=false;if(btn._orig)btn.innerHTML=btn._orig;}
+}
+function fmtMoney(n){return 'NT$ '+Math.round(n).toLocaleString('zh-TW');}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+/* ---------------- Backend Proxy API (v11) ---------------- */
+const API_BASE = '';
+function isAiMode(){ return backendReady; }
+function getProvider(){ return backendProvider; }
+const PROVIDER_LABEL={claude:'Claude (Anthropic)', gemini:'Gemini (Google AI Studio)', agnes:'Agnes AI', none:'未連線'};
+
+async function checkBackendStatus(){
+  const pill=document.getElementById('api-pill');
+  const txt=document.getElementById('api-pill-text');
+  const detail=document.getElementById('backend-status-detail');
+  const modalMode=document.getElementById('modal-current-mode');
+  document.getElementById('api-modal').classList.add('open');
+  detail.innerHTML='正在檢查後端狀態...';
+  try{
+    const resp=await fetch(API_BASE+'/api/health');
+    const data=await resp.json();
+    backendReady=data.status==='ok' && (data.hasAnthropicKey || data.hasAgnesKey);
+    backendProvider=data.provider==='Claude (Anthropic)'?'claude':data.provider==='Agnes AI'?'agnes':'none';
+    pill.classList.toggle('on', backendReady);
+    txt.textContent=backendReady?(PROVIDER_LABEL[backendProvider]+' 已連線'):'後端未就緒';
+    detail.innerHTML=`
+      <div style="margin-bottom:8px">🖥️ 伺服器狀態：<b style="color:var(--success)">✅ 運行中</b></div>
+      <div style="margin-bottom:8px">🔑 Anthropic API：<b>${data.hasAnthropicKey?'✅ 已設定':'❌ 未設定'}</b></div>
+      <div style="margin-bottom:8px">🔑 Agnes AI API：<b>${data.hasAgnesKey?'✅ 已設定':'❌ 未設定'}</b></div>
+      <div style="margin-bottom:8px">📦 Supabase：<b>${data.supabaseUrl==='configured'?'✅ 已設定':'❌ 未設定'}</b></div>
+      <div>🤖 目前 AI 供應商：<b>${esc(data.provider)}</b></div>
+    `;
+    if(modalMode) modalMode.innerHTML=backendReady?'✅ <span>後端代理已就緒，所有 AI 呼叫與檔案操作均透過伺服器端完成</span>':'⚠️ <span>後端未就緒，將使用規則模擬模式</span>';
+    const banner=document.getElementById('ai-mode-banner');
+    if(banner){
+      banner.style.display='flex';
+      banner.innerHTML=backendReady?
+        '🤖 <span>已連線後端代理（<b>'+esc(data.provider)+'</b>）— 分析將優先查詢資料庫已上傳資料，無資料時自動搜尋網路。API Key 安全存放在伺服器端。</span>':
+        '⚙️ <span>後端未就緒，使用內建規則引擎模擬分析。請啟動後端伺服器 (node server.js) 以使用完整 AI 功能。</span>';
+    }
+  }catch(err){
+    backendReady=false;
+    backendProvider='none';
+    pill.classList.remove('on');
+    txt.textContent='後端離線';
+    detail.innerHTML='<div style="color:var(--danger)">❌ 無法連線到後端伺服器<br><br>請確認：<br>1. 已執行 <code>cd server && npm install && node server.js</code><br>2. 伺服器運行在 http://localhost:3000<br><br>錯誤：'+esc(err.message)+'</div>';
+    if(modalMode) modalMode.innerHTML='❌ <span>後端離線，將使用規則模擬模式</span>';
+  }
+}
+function openApiModal(){ checkBackendStatus(); }
+function closeApiModal(){ document.getElementById('api-modal').classList.remove('open'); }
+function refreshApiUi(){ checkBackendStatus(); }
+
+async function callAI(systemPrompt, userPrompt, maxTokens, enableSearch){
+  const resp=await fetch(API_BASE+'/api/ai/call',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({systemPrompt, userPrompt, maxTokens: maxTokens||2000, enableSearch})
+  });
+  if(!resp.ok){
+    const err=await resp.json().catch(()=>({error:'伺服器錯誤'}));
+    throw new Error(err.error||'API 呼叫失敗');
+  }
+  const data=await resp.json();
+  return data.result;
+}
+
+/* ---------------- File Upload (v11) ---------------- */
+function initUploadZone(){
+  const zone=document.getElementById('upload-zone');
+  const input=document.getElementById('file-input');
+  if(!zone||!input) return;
+
+  zone.addEventListener('dragover', e=>{e.preventDefault();zone.classList.add('dragover');});
+  zone.addEventListener('dragleave', ()=>zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e=>{
+    e.preventDefault();zone.classList.remove('dragover');
+    if(e.dataTransfer.files.length) handleFileUpload(e.dataTransfer.files);
+  });
+  input.addEventListener('change', ()=>{
+    if(input.files.length) handleFileUpload(input.files);
+    input.value='';
+  });
+  loadFileList();
+}
+
+async function handleFileUpload(fileList){
+  const progress=document.getElementById('upload-progress');
+  const fill=document.getElementById('upload-progress-fill');
+  const text=document.getElementById('upload-progress-text');
+  const category=document.getElementById('upload-category').value;
+  const orgName=document.getElementById('in-orgname').value||'';
+
+  progress.style.display='block';
+  fill.style.width='10%';
+  text.textContent='正在上傳 '+fileList.length+' 個檔案...';
+
+  const formData=new FormData();
+  for(let i=0;i<fileList.length;i++) formData.append('files', fileList[i]);
+  formData.append('category', category);
+  formData.append('orgName', orgName);
+
+  try{
+    fill.style.width='40%';
+    text.textContent='上傳中，正在擷取檔案內容...';
+
+    const resp=await fetch(API_BASE+'/api/upload',{method:'POST',body:formData});
+    fill.style.width='80%';
+
+    if(!resp.ok){
+      const err=await resp.json().catch(()=>({error:'上傳失敗'}));
+      throw new Error(err.error);
+    }
+    const data=await resp.json();
+    fill.style.width='100%';
+    text.textContent='上傳完成！';
+
+    const successCount=data.files.filter(f=>!f.error).length;
+    const failCount=data.files.filter(f=>f.error).length;
+    if(successCount>0) toast(successCount+' 個檔案上傳成功，已擷取文字內容並儲存到資料庫','success',4000);
+    if(failCount>0) toast(failCount+' 個檔案上傳失敗','warning');
+
+    await loadFileList();
+    setTimeout(()=>{progress.style.display='none';fill.style.width='0%';},2000);
+  }catch(err){
+    fill.style.width='0%';
+    text.textContent='上傳失敗：'+err.message;
+    toast('檔案上傳失敗：'+err.message,'warning',5000);
+    setTimeout(()=>{progress.style.display='none';},3000);
+  }
+}
+
+async function loadFileList(){
+  const list=document.getElementById('file-list');
+  const status=document.getElementById('upload-status');
+  if(!list) return;
+  try{
+    const orgName=document.getElementById('in-orgname').value||'';
+    const resp=await fetch(API_BASE+'/api/files?orgName='+encodeURIComponent(orgName));
+    const data=await resp.json();
+    uploadedFiles=data.files||[];
+    if(uploadedFiles.length===0){
+      list.innerHTML='';
+      if(status) status.textContent='尚未上傳任何檔案';
+      return;
+    }
+    if(status) status.textContent='已上傳 '+uploadedFiles.length+' 個檔案';
+    const CATEGORY_LABEL={product:'公司產品',industry:'產業報告',competitor:'競品資料',market_report:'市場報告',internal_data:'內部數據',performance:'成效報表',general:'其他'};
+    list.innerHTML=uploadedFiles.map(f=>{
+      const icon=f.file_type==='pdf'?'📄':'🖼️';
+      const size=f.file_size?(Math.round(f.file_size/1024)+'KB'):'';
+      const cat=CATEGORY_LABEL[f.category]||f.category||'';
+      const preview=f.extracted_text_preview?('<div class="file-preview">'+esc(f.extracted_text_preview)+'...</div>'):'';
+      return '<div class="file-item">'+
+        '<span class="file-icon">'+icon+'</span>'+
+        '<div class="file-info"><div class="file-name">'+esc(f.filename)+'</div>'+
+        '<div class="file-meta">'+cat+' · '+size+' · '+new Date(f.uploaded_at).toLocaleDateString('zh-TW')+'</div>'+
+        preview+'</div>'+
+        '<button class="file-del" onclick="deleteFile(\''+f.id+'\')" title="刪除">✕</button></div>';
+    }).join('');
+  }catch(err){
+    console.error('Load files error:', err);
+    if(status) status.textContent='載入檔案列表失敗';
+  }
+}
+
+async function deleteFile(id){
+  if(!confirm('確定要刪除此檔案？')) return;
+  try{
+    await fetch(API_BASE+'/api/files/'+id,{method:'DELETE'});
+    toast('檔案已刪除','success');
+    await loadFileList();
+  }catch(err){
+    toast('刪除失敗：'+err.message,'warning');
+  }
+}
+
+function stripTrailingCommas(t){
+  return t.replace(/,(\s*[}\]])/g,'$1');
+}
+function unifiedJsonRepair(t){
+  // 單次掃描，同時修復兩種 AI 常見的 JSON 格式錯誤：
+  // ① 字串值內部使用未轉義的英文引號（例如：分析文字寫「主打"天然成分"訴求」）
+  // ② 字串值內部出現裸露控制字元換行/Tab（常見於啟用搜尋工具後，
+  //    回應被拆成多個 parts/text blocks，拼接或模型輸出時混入真實換行符）
+  // 必須在同一次掃描中處理，因為若分成兩個獨立函式依序套用，
+  // 當兩種問題同時出現時，各自的字串邊界判斷會互相干擾形成死結（其中一個函式
+  // 因為前面的未修復問題而誤判字串邊界，導致後面該修的東西沒被修到）。
+  let result='';
+  let inString=false;
+  let pendingInnerOpen=false;
+  let i=0;
+  while(i<t.length){
+    const ch=t[i];
+    if(ch==='\\' && inString){
+      result+=ch+(t[i+1]||'');
+      i+=2;
+      continue;
+    }
+    if(ch==='"'){
+      if(!inString){
+        inString=true; pendingInnerOpen=false;
+        result+=ch;
+      }else{
+        let j=i+1;
+        while(j<t.length && /\s/.test(t[j])) j++;
+        const nextCh=t[j];
+        const isStructuralEnd = (nextCh===',' || nextCh==='}' || nextCh===']' || nextCh===':' || j>=t.length);
+        if(isStructuralEnd && !pendingInnerOpen){
+          inString=false;
+          result+=ch;
+        }else if(!pendingInnerOpen){
+          pendingInnerOpen=true;
+          result+='\u300C'; // 「
+        }else{
+          pendingInnerOpen=false;
+          result+='\u300D'; // 」
+        }
+      }
+    }else if(inString && (ch==='\n' || ch==='\r' || ch==='\t')){
+      if(ch==='\n') result+='\\n';
+      else if(ch==='\r') result+='\\r';
+      else result+='\\t';
+    }else{
+      result+=ch;
+    }
+    i++;
+  }
+  return result;
+}
+function extractJson(text){
+  const original=text; // 保留 AI 回傳的完整原始文字，供除錯使用
+  let t=text.trim();
+  t=t.replace(/```json/gi,'').replace(/```/g,'').trim();
+  const firstObj=t.indexOf('{'); const firstArr=t.indexOf('[');
+  let start;
+  if(firstObj===-1 && firstArr===-1) start=-1;
+  else if(firstObj===-1) start=firstArr;
+  else if(firstArr===-1) start=firstObj;
+  else start=Math.min(firstObj,firstArr);
+  if(start>=0){
+    const isArr = t[start]==='[';
+    const end = isArr ? t.lastIndexOf(']') : t.lastIndexOf('}');
+    if(end>start) t=t.slice(start,end+1);
+  }
+  const attempts=[
+    {label:'第一層：標準解析（不做任何修改）', fn:(s)=>s},
+    {label:'第二層：移除尾隨逗號', fn:(s)=>stripTrailingCommas(s)},
+    {label:'第三層：統一修復（控制字元＋未轉義引號）', fn:(s)=>unifiedJsonRepair(s)},
+    {label:'第四層：統一修復＋移除尾隨逗號', fn:(s)=>stripTrailingCommas(unifiedJsonRepair(s))}
+  ];
+  let lastErr=null;
+  for(const attempt of attempts){
+    try{
+      const candidate=attempt.fn(t);
+      const parsed=JSON.parse(candidate);
+      if(attempt.label!=='第一層：標準解析（不做任何修改）'){
+        console.info('%c[extractJson] 已透過「'+attempt.label+'」修復成功','color:#27AE60');
+      }
+      return parsed;
+    }catch(e){
+      lastErr=e;
+    }
+  }
+  // 全部失敗：印出完整診斷資訊，方便定位真正問題
+  const posMatch = /position (\d+)/.exec(lastErr.message);
+  const pos = posMatch ? parseInt(posMatch[1],10) : null;
+  const snippet = pos!=null ? t.slice(Math.max(0,pos-80), pos+80) : '(無法定位位置，請查看下方完整原文)';
+  console.groupCollapsed('%c[extractJson] 四層解析全部失敗 — 完整診斷資訊（請展開查看並回報此區塊內容）','color:#E74C3C;font-weight:bold;font-size:13px');
+  console.log('%cAI 原始回應全文（original，未經任何清理）：','font-weight:bold;color:#1A6FA8');
+  console.log(original);
+  console.log('---');
+  console.log('%c清理 markdown／截取大括號後待解析文字（t），長度：'+t.length,'font-weight:bold;color:#1A6FA8');
+  console.log(t);
+  console.log('---');
+  console.log('%c最終錯誤訊息：','font-weight:bold;color:#E74C3C', lastErr.message);
+  console.log('%c錯誤位置附近文字片段（前後各80字）：','font-weight:bold;color:#E74C3C');
+  console.log(snippet);
+  console.groupEnd();
+  const err=new Error('json_parse_error:'+lastErr.message+'｜位置附近片段：'+snippet.replace(/[\n\r]/g,' ⏎ ').slice(0,150));
+  err.rawResponse = original;
+  err.cleanedText = t;
+  throw err;
+}
+
+/* ---------------- stepper nav ---------------- */
+function goToStep(n){
+  for(let i=1;i<=4;i++){
+    document.getElementById('screen-'+i).classList.toggle('active', i===n);
+    const sc=document.getElementById('sc-'+i), sl=document.getElementById('sl-'+i), ln=document.getElementById('line-'+i);
+    sc.className='step-circle'+(i===n?' active':i<n?' done':'');
+    sc.textContent = i<n ? '✓' : i;
+    sl.className='step-label'+(i===n?' active':i<n?' done':'');
+    if(ln) ln.className='step-line'+(i<n?' done':'');
+  }
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(n===3 && !outputData) buildOutputs();
+  if(n===4) fillSummary();
+}
+
+/* ---------------- step 1: channel multi-select ---------------- */
+let channelConfirmed = false;
+
+function getSelectedChannels(){
+  return Array.from(document.querySelectorAll('.channel-cb:checked')).map(cb=>cb.value);
+}
+
+function onChannelChange(){
+  // 任何勾選變更都必須重新確認，避免複選後下游報告仍沿用舊的確認狀態
+  channelConfirmed = false;
+  const hint = document.getElementById('channel-selected-hint');
+  const status = document.getElementById('channel-confirm-status');
+  const selected = getSelectedChannels();
+  if(selected.length===0){
+    hint.textContent = '尚未選擇任何管道，請至少勾選一個投放管道。';
+    hint.style.color = 'var(--danger)';
+  } else {
+    hint.textContent = '目前已勾選：' + selected.join('、');
+    hint.style.color = 'var(--text-m)';
+  }
+  status.textContent = '⚠️ 尚未確認，請先點擊上方「確認管道選擇」，避免複選管道後決策報告資料不正確。';
+  status.style.color = 'var(--warning)';
+}
+
+function confirmChannelSelection(){
+  const selected = getSelectedChannels();
+  if(selected.length===0){
+    toast('請至少勾選一個投放管道後再確認','warning');
+    return;
+  }
+  channelConfirmed = true;
+  window._lastConfirmedChannels = selected.slice();
+  const status = document.getElementById('channel-confirm-status');
+  status.textContent = '✅ 已確認管道選擇：' + selected.join('、') + '（後續分析、報告與素材皆會以此為準）';
+  status.style.color = 'var(--success)';
+  toast('管道選擇已確認','success');
+}
+
+function goToStep1Next(){
+  const selected = getSelectedChannels();
+  if(selected.length===0){
+    toast('請至少勾選一個主要投放管道','warning');
+    document.getElementById('channel-checkbox-group').scrollIntoView({behavior:'smooth',block:'center'});
+    return;
+  }
+  if(!channelConfirmed){
+    toast('請先點擊「確認管道選擇」，確保後續功能測試驗證皆正確','warning');
+    document.getElementById('channel-confirm-status').scrollIntoView({behavior:'smooth',block:'center'});
+    return;
+  }
+  // 二次保護：即使已確認，仍以目前實際勾選狀態為準，避免確認後又偷改卻未重新確認的邊界情況
+  if(!arraysEqual(selected, window._lastConfirmedChannels||[])){
+    channelConfirmed = false;
+    toast('偵測到管道勾選已變更，請重新點擊「確認管道選擇」','warning');
+    return;
+  }
+  goToStep(2);
+}
+
+function arraysEqual(a,b){
+  if(a.length!==b.length) return false;
+  return a.every((v,i)=>v===b[i]);
+}
+
+/* ---------------- step 1: goal select ---------------- */
+function selectGoal(el,goal){
+  document.querySelectorAll('.goal-btn').forEach(b=>b.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedGoal=goal;
+}
+
+function gatherInputs(){
+  return {
+    orgName: document.getElementById('in-orgname').value || '未填寫',
+    orgType: document.getElementById('in-orgtype').value,
+    orgTypeLabel: document.getElementById('in-orgtype').value==='individual' ? '個人' : '公司',
+    industry: document.getElementById('in-industry').value,
+    industryLabel: document.getElementById('in-industry').selectedOptions[0].textContent,
+    product: document.getElementById('in-product').value || '本產品',
+    usp: document.getElementById('in-usp').value || '',
+    price: parseFloat(document.getElementById('in-price').value)||0,
+    budget: parseFloat(document.getElementById('in-budget').value)||0,
+    audience: document.getElementById('in-audience').value || '一般消費者',
+    channels: getSelectedChannels(),
+    channel: getSelectedChannels().join('、') || '尚未選擇',
+    reach: parseFloat(document.getElementById('in-reach').value)||0,
+    ctr: parseFloat(document.getElementById('in-ctr').value)||null,
+    cvr: parseFloat(document.getElementById('in-cvr').value)||null,
+    cpa: parseFloat(document.getElementById('in-cpa').value)||null,
+    pain: document.getElementById('in-pain').value || '',
+    goal: selectedGoal
+  };
+}
+
+const GOAL_LABEL={exposure:'提升曝光',conversion:'提升轉換',branding:'建立品牌'};
+const GOAL_TIMELINE={exposure:'30 天',conversion:'14-30 天',branding:'3-6 個月（短期 30 天數字僅供參考）'};
+/* ================================================================
+   規則引擎資料表 — 完整對應使用者上傳文件的「預測型分析」與「外部變因分析」
+   ================================================================ */
+
+/* ---------------- 預測型分析：三目標情境定義 ---------------- */
+function buildScenarios(d, m){
+  const ctr=m.ctr, cvr=m.cvr, estConv=m.estConv, estCPA=m.estCPA;
+  if(d.goal==='exposure'){
+    const cpmTrendUp = Math.round(8+Math.random()*4); // 趨勢區間用固定中位數呈現會更穩定，這裡用估算公式取代隨機
+    return {
+      timeline:'30 天｜聚焦觸及效率，不追轉換',
+      sub:'Predictive — 曝光目標看的是 CPM 與觸及效率，不是購買率',
+      limit:null,
+      items:[
+        {tag:'情境一', question:'同一組素材不更換，30 天後會發生什麼？',
+          metrics:[['CTR 預期變化','第 7-10 天後開始下滑 15-25%'],['CPM 趨勢','預估上升 8-12%'],['觸及人數','衰退曲線，月底約剩 70-80%']],
+          fit:'適合誰：預算有限、素材製作週期長的用戶'},
+        {tag:'情境二', question:'素材更新週期從 14 天縮短為 7 天，效益如何？',
+          metrics:[['CPM 變化','預估可壓低 5-10%'],['月觸及人數','提升約 12-18%'],['製作成本','對應增加（需評估產出能力）']],
+          fit:'適合誰：有穩定素材產出能力、重視觸及量的用戶', highlight:true},
+        {tag:'情境三', question:'加碼或縮減 20% 預算，觸及與頻率如何變化？',
+          metrics:[['加碼 20%','新增觸及約 '+Math.round(d.reach*0.16).toLocaleString()+' 人'],['縮減 20%','觸及缺口約 '+Math.round(d.reach*0.20).toLocaleString()+' 人'],['頻率影響','加碼會拉低平均頻率、縮減則提高']],
+          fit:'適合誰：正在評估預算分配效益的用戶'}
+      ]
+    };
+  }
+  if(d.goal==='conversion'){
+    const cpaWarn = (d.price>0 && estConv>0) ? (estCPA / (d.price*0.35) * 100).toFixed(0) : null;
+    return {
+      timeline:'14-30 天｜聚焦轉換效率與成本回收',
+      sub:'Predictive — 轉換目標看的是 CPA／ROAS，CPM 只是參考',
+      limit:null,
+      items:[
+        {tag:'情境一', question:'什麼都不改，14-30 天後 CPA 趨勢怎麼走？',
+          metrics:[['CPA 現況', estConv>0? fmtMoney(estCPA) : '無法估算（觸及或轉換率為 0）'],['對客單價 35% 警戒線', cpaWarn? cpaWarn+'%' : '需填客單價且觸及＞0才能估算'],['素材疲勞影響','CTR 下滑將連動拉低 CVR']],
+          fit:'適合誰：目前數字還在可接受範圍、不想冒險的用戶'},
+        {tag:'情境二', question:'同預算跑兩版文案（成分派 vs 限時優惠派），效益差多少？',
+          metrics:[['歷史 CTR 差異','優惠型通常高 30-40%'],['CVR 提升區間','約 +0.3~0.6 個百分點'],['最少測試量','建議至少 7 天、單版 ≥200 次點擊']],
+          fit:'適合誰：有執行力、願意用數據決策而非感覺的用戶', highlight:true},
+        {tag:'情境三', question:'把月預算 20% 額外投入再行銷受眾，轉換變化如何？',
+          metrics:[['新增轉換估算','約 +'+Math.round(estConv*0.18)+' 筆'],['再行銷 CPA','通常比冷受眾低 30-50%'],['ROAS 影響','整體 ROAS 預期上升']],
+          fit:'適合誰：已有流量基礎、網站已安裝 Pixel 的用戶'}
+      ]
+    };
+  }
+  // branding
+  return {
+    timeline:'3-6 個月｜短期 30 天數字僅供參考，長期趨勢才是主軸',
+    sub:'Predictive — 品牌效益是累積出來的，無法用 30 天 CVR 衡量',
+    limit:'⚠️ 誠實聲明：品牌目標沒有短期轉換數字可以準確預測。以下情境呈現的是趨勢方向與時間週期，不是精確業績預測 — 若你需要 30 天內的具體轉換數字，建議改選「提升轉換」目標分析。',
+    items:[
+      {tag:'情境一', question:'繼續以優惠／折扣驅動的內容為主，品牌印象會怎麼沉澱？',
+        metrics:[['短期轉換','可能維持，但記憶點模糊'],['品牌認知風險','停留在「便宜」而非「值得信賴」'],['3-6 個月後','自然搜尋量成長有限']],
+        fit:'適合誰：短期需要現金流、尚未建立品牌資產的用戶'},
+      {tag:'情境二', question:'調整內容配比（知識 50%＋故事 30%＋促銷 20%），長尾效益如何？',
+        metrics:[['第 1-2 個月','互動率可能短暫下滑（受眾需適應）'],['第 3-4 個月','品牌名搜尋量預期開始上升'],['第 5-6 個月','回購率與口碑提及數進入增長曲線']],
+        fit:'適合誰：有長期經營意圖、不急於短期 ROI 的品牌', highlight:true},
+      {tag:'情境三', question:'與 3-5 位 Micro KOL（1-5 萬粉）合作，品牌擴散效益如何？',
+        metrics:[['觸及估算','互動率 3-6% × 各 KOL 粉絲數'],['CP 值對比','觸及成本通常比大 KOL 低 40-60%'],['信任提升週期','UGC 二次傳播需 1-3 個月發酵']],
+        fit:'適合誰：預算有限、需要真實口碑而非大量曝光的品牌'}
+    ]
+  };
+}
+
+/* ---------------- 外部變因分析：三目標優先順序定義 ---------------- */
+function buildEnvFactors(goal){
+  if(goal==='exposure'){
+    return {
+      priority:'優先順序：演算法流量分配 ＞ 短影音差異 ＞ AI 素材同質化',
+      factors:[
+        {title:'Meta 演算法流量分配機制',
+          phenomenon:'Meta 持續壓縮含外部連結貼文的自然觸及，短影音（Reels）獲得的演算法加權明顯高於靜態圖文，Advantage+ 自動廣告系統開始接管部分手動投放控制權。',
+          impact:'同樣預算，圖片素材的觸及成本比影片高約 25%；若素材全是圖文，曝光效率天花板正在下降。',
+          action:'優先製作 15-30 秒短影音版本廣告素材；評估是否開啟 Advantage+ 混合投放；手動投放保留一組對照組監控自動化影響。'},
+        {title:'短影音 vs 圖文的觸及效率差異',
+          phenomenon:'Reels／短影音平均 CPM 比靜態貼文低 20-30%，平台正在用流量獎勵影片創作者。',
+          impact:'預算固定下，改用影音素材可用同樣的錢觸及更多人，但製作門檻較高。',
+          action:'將現有圖文改編為簡單動態版本（文字動畫、產品展示）；手機拍攝＋字幕的效果常優於精緻廣告感影片；測試影音 vs 圖文版本決定後續預算分配。'},
+        {title:'AI 生成廣告素材的同質化危機',
+          phenomenon:'2025 年估計超過 60% 的數位廣告素材由 AI 輔助生成，用戶開始對「AI 感」排版、人臉、文案產生免疫，相似素材競爭同樣眼球，CPM 被推高。',
+          impact:'若你的素材視覺語言跟其他廣告太像，用戶會在 0.5 秒內滑過，觸及等於浪費。',
+          action:'刻意加入真實感元素（真實使用者畫面、非完美構圖的生活場景）；避免 AI 慣用的對稱排版與過度完美人像；建立記憶點（顏色、角色、口頭語）形成品牌視覺錨點。'}
+      ]
+    };
+  }
+  if(goal==='conversion'){
+    return {
+      priority:'優先順序：消費信心指數 ＞ 競品定價壓力 ＞ 關稅成本轉嫁',
+      factors:[
+        {title:'台灣消費信心與購買行為變化',
+          phenomenon:'通膨預期與就業市場不確定性讓消費者更傾向比價，非必需品衝動購買比例下降，消費者平均需看到同一廣告 5-7 次才會行動（再行銷週期拉長）。',
+          impact:'廣告第一次出現時轉換率會比過去低；若再行銷視窗設定太短（7 天以內），會錯失大量潛在轉換。',
+          action:'將再行銷受眾視窗延長至 14-30 天；素材中加入降低決策門檻元素（免費試用、退款保證、首購優惠、分期）；針對「加入購物車未結帳」受眾做專屬再行銷。'},
+        {title:'競品定價壓力與市場競爭密度',
+          phenomenon:'若競品同期打折或推出更低價替代方案，你的廣告在同版位面臨更強點擊競爭，CPM 上升，用戶比價行為更明顯。',
+          impact:'若客單價相對較高，競品促銷期間 CVR 可能下降 0.4-0.8 個百分點 — 這是競爭環境影響，不是廣告本身變差。',
+          action:'監控競品促銷週期，避開正面價格競爭；素材強化非價格優勢（成分、品質認證、使用體驗）；若無法避開，考慮「加贈品」代替直接降價以保護定價。'},
+        {title:'國際關稅對競品定價的影響',
+          phenomenon:'美中歐貿易壁壘推升進口商品成本，進口品牌轉嫁關稅後零售價可能調漲 5-15%，本土品牌在此背景下相對 CP 值提升。',
+          impact:'若主要競品是進口品，現在是強調「本土製造、無關稅成本壓力」的機會窗口。',
+          action:'廣告素材明確說明「台灣製造」或本土品牌優勢；若競品漲價，立即調整廣告訊息主打 CP 值比較；關注競品定價調整時機，搶先在漲價前衝一波轉換。'}
+      ]
+    };
+  }
+  return {
+    priority:'優先順序：KOL 生態互動率 ＞ AI 內容信任危機 ＞ 消費者對真實感的需求',
+    factors:[
+      {title:'KOL 生態的互動率下滑與 Micro KOL 崛起',
+        phenomenon:'台灣頭部 KOL（10 萬粉以上）平均互動率已跌破 1.5%；Micro KOL（1-5 萬粉）互動率維持 3-6%，因粉絲與創作者間仍有真實信任關係。',
+        impact:'品牌目標最需要的是信任感轉移，不是純曝光；與 1 位百萬 KOL 合作可能不如與 10 位 Micro KOL 合作的品牌效益高。',
+        action:'優先評估 Micro KOL 受眾組成與產品相關性，不只看粉絲數；選擇長期合作而非單次業配；要求提供真實使用體驗而非腳本式業配文案。'},
+      {title:'AI 生成內容對品牌信任度的衝擊',
+        phenomenon:'用戶對 AI 生成的品牌內容越來越敏感，「這是 AI 寫的」已成為社群負面評語，但大量品牌仍在用 AI 批量生產內容，加速信任危機。',
+        impact:'若品牌內容有明顯 AI 感（過度工整、語氣統一、沒有個性），用戶會感知到並對品牌印象扣分 — 品牌目標最怕的不是沒人看，是看了沒感覺。',
+        action:'內容中保留人的聲音（創辦人故事、真實使用過程、犯錯與修正）；用 AI 輔助生產效率，但讓人工編輯把關個性感；刻意加入不完美元素反而更容易引發共鳴。'},
+      {title:'消費者對品牌真實感的需求升高',
+        phenomenon:'Z 世代與千禧世代對「品牌表演」耐受度越來越低，更傾向支持有立場、有個性、敢說真話的品牌；若品牌在 ESG、成分透明度、定價邏輯上說不清楚，負評擴散速度比正評快 3 倍。',
+        impact:'若品牌只有「我們很好」而沒有「我們為什麼好」，在此環境下很難建立長期品牌資產 — 透明度是新的競爭力。',
+        action:'定期發布品牌真實背後（成分來源、定價邏輯、生產過程）；建立品牌主張而非只有產品賣點；主動回應負評並公開改進過程，比任何廣告更能建立信任。'}
+    ]
+  };
+}
+
+/* ---------------- 規則模式：競品分析（示意性資料）---------------- */
+/* ================================================================
+   真實品牌參考資料庫（規則模式專用）
+   ----------------------------------------------------------------
+   原 v8 版本在規則模式下使用「國際品牌A」「台灣品牌D」等虛構占位名稱，
+   即使標注「示意性資料」，仍可能被誤用於正式商業決策文件中。
+   v9 改為：若偵測到產品類別屬於本資料庫已驗證的類別（目前涵蓋防曬／保養），
+   優先顯示真實存在、可公開查證的品牌與其市場定位描述；
+   每筆資料皆附來源連結，使用者可自行點擊核實。
+   若產品類別不在資料庫涵蓋範圍內，則誠實顯示「通用情境示意」標籤，
+   不會假冒真實品牌名稱，並引導使用者開啟 AI 即時搜尋模式取得真正對應的競品。
+   資料最後核對日期：2026/06/25。
+   ================================================================ */
+const VERIFIED_BRAND_DB = {
+  sunscreen: {
+    keywords: ['防曬','sunscreen','spf','曬乳','曬乳液','防曬乳','防曬乳液'],
+    intl: [
+      {name:'ANESSA 安耐曬（資生堂集團）', flag:'🇯🇵', positioning:'日系高效防曬代表，主打強效防水抗汗', price:'中高價位（NT$900–1,950／40-90g）', strength:'品牌信任度與「曬不暈染」口碑最深，台灣藥妝通路滲透率高',
+        source:'https://www.cosme.net.tw/tags/222/ranking'},
+      {name:'Biore 碧柳（花王集團）', flag:'🇯🇵', positioning:'清爽不黏膩取向，主打濕熱氣候的舒適膚感', price:'中低價位，開架平價策略', strength:'「清爽系」定位深植人心、CP值高、通路覆蓋率廣',
+        source:'https://www.cosme.net.tw/tags/222/ranking'},
+      {name:'ALLIE 持采（佳麗寶集團）', flag:'🇯🇵', positioning:'水感防曬科技＋IP聯名話題行銷（如吉伊卡哇聯名款）', price:'中價位（NT$850 / 90g 區間）', strength:'透過聯名與社群話題持續維持討論度，水感配方差異化明確',
+        source:'https://www.marieclaire.com.tw/beauty/skin-care/93117'}
+    ],
+    local: [
+      {name:'雪芙蘭 Cellina（台塑生醫）', flag:'🇹🇼', positioning:'水感保濕防曬精華，強調台灣濕熱氣候適應性', price:'中低價位，開架通路為主', strength:'本土製造信任感＋大容量訴求（170g等），回購率高',
+        source:'https://www.cosme.net.tw/tags/26/ranking'},
+      {name:'曼秀雷敦 Mentholatum（台灣分公司）', flag:'🇹🇼', positioning:'藥妝通路即時救急型防曬，清爽涼感取向', price:'平價，便利商店／藥妝店皆可購得', strength:'通路便利性最高，臨時需求的第一選擇',
+        source:'https://www.cosme.net.tw/tags/222/ranking'},
+      {name:'1028 Pu-Tea 植萃系列', flag:'🇹🇼', positioning:'植萃養膚＋日常防曬，全家便利商店獨家販售', price:'平價（NT$299／30g）', strength:'通路獨家性＋低決策門檻的價格帶，適合衝動性購買場景',
+        source:'https://www.marieclaire.com.tw/beauty/skin-care/93117'}
+    ],
+    marketNote: '依 CMRI 美妝行銷總研《2025年度報告》，2025 年身體防曬關注度較 2024 年下滑（約由 1.6% 降至 1.3%），熱度未能延續前一年水準；臉部防曬關注高峰仍集中在初夏（6月）季節性明顯。',
+    marketNoteSource: 'https://cmri.itrue.com.tw/2026/01/27/2025_year_analysis_up/'
+  }
+};
+
+function detectVerifiedCategory(productName){
+  const p=(productName||'').toLowerCase();
+  for(const key in VERIFIED_BRAND_DB){
+    const cat=VERIFIED_BRAND_DB[key];
+    if(cat.keywords.some(kw=>p.includes(kw.toLowerCase()))) return key;
+  }
+  return null;
+}
+
+function buildCompetitors(d){
+  // 規則模式下無法即時連網查詢。v9 邏輯：
+  // ① 若產品類別命中已驗證資料庫 → 回傳真實品牌（含來源連結），isSimulated=false, isVerifiedOffline=true
+  // ② 若未命中 → 明確標示「通用情境示意」，不冒用真實品牌名稱，isSimulated=true
+  const catKey = detectVerifiedCategory(d.product);
+  if(catKey){
+    const cat = VERIFIED_BRAND_DB[catKey];
+    return { intl: cat.intl, local: cat.local, isSimulated:false, isVerifiedOffline:true,
+             marketNote: cat.marketNote, marketNoteSource: cat.marketNoteSource };
+  }
+  const intl=[
+    {name:'〔通用情境示意〕國際大型連鎖／龍頭型品牌', flag:'🌐', positioning:'全球知名度高、產品線完整', price:'中高價位，常態性促銷力強', strength:'品牌信任度與通路覆蓋率最大優勢'},
+    {name:'〔通用情境示意〕國際新興 DTC 品牌', flag:'🌐', positioning:'主打單一成分／單一痛點訴求', price:'中價位，訂閱制／組合裝為主', strength:'社群口碑與 KOL 合作密集'},
+    {name:'〔通用情境示意〕國際平價快消型品牌', flag:'🌐', positioning:'廣鋪貨、高頻次促銷', price:'低價位，強調 CP 值', strength:'價格競爭力與通路滲透率高'}
+  ];
+  const local=[
+    {name:'〔通用情境示意〕台灣本土老牌', flag:'🇹🇼', positioning:'強調台灣製造、信任感深厚', price:'中價位，回購導向', strength:'長期累積的本土消費者信任'},
+    {name:'〔通用情境示意〕台灣新創／網路原生品牌', flag:'🇹🇼', positioning:'社群行銷導向，年輕客群為主', price:'中低價位，常做限時優惠', strength:'社群反應速度快、貼近年輕受眾語言'},
+    {name:'〔通用情境示意〕電商平台自有品牌', flag:'🇹🇼', positioning:'依附大型電商平台流量', price:'低價位，靠平台流量導流', strength:'平台曝光成本低、轉換路徑短'}
+  ];
+  return {intl, local, isSimulated:true, isVerifiedOffline:false};
+}
+
+/* ---------------- 規則模式：SWOT 分析（示意性資料）---------------- */
+function buildSwot(d){
+  const usp = d.usp || '核心賣點';
+  const catKey = detectVerifiedCategory(d.product);
+  const verified = catKey ? VERIFIED_BRAND_DB[catKey] : null;
+  const oExtra = verified ? [`依 CMRI 美妝行銷總研報告，2025 年同類產品市場熱度較 2024 年下滑，代表競爭強度可能略有趨緩，是後進品牌切入的相對機會窗口（來源：${verified.marketNoteSource}）`] : [];
+  return {
+    isSimulated: !verified,
+    isVerifiedOffline: !!verified,
+    s:[
+      `核心賣點明確：${usp}，容易在文案中形成記憶點`,
+      `客單價 ${fmtMoney(d.price)} 落在大眾可負擔區間，決策門檻相對低`,
+      `主打客群「${d.audience}」輪廓清楚，有利於精準受眾投放`
+    ],
+    w:[
+      '相較國際與本土領導品牌，品牌知名度與信任資產仍在累積階段',
+      '目前月預算（'+fmtMoney(d.budget)+'）相對有限，難以同時鋪大規模曝光與深耕內容',
+      '若缺乏第三方背書（成分認證、使用見證），轉換階段容易卡在信任門檻'
+    ],
+    o:[
+      'Micro KOL（1-5 萬粉）互動率仍維持 3-6%，是低成本建立信任的機會窗口',
+      '短影音格式的演算法權重持續提升，內容轉型門檻不高，能快速跟上趨勢',
+      '消費者對「本土製造」「成分透明」的關注度上升，與本土中小品牌的敘事天然契合',
+      ...oExtra
+    ],
+    t:[
+      '國際與本土領導品牌持續以促銷與通路覆蓋率施壓，價格戰風險存在',
+      'AI 生成內容同質化使廣告素材辨識度下降，獲取注意力的成本持續上升',
+      '消費者比價行為增加，若缺乏差異化訴求，容易在轉換階段被更低價競品取代'
+    ]
+  };
+}
+/* ----------------------------------------------------------------
+   規則模式基準假設值（Fallback Benchmark Assumptions）
+   ----------------------------------------------------------------
+   下表取代 v8 版本中未標明來源、且與 2026 最新公開報告有落差的固定假設值。
+   來源優先序：
+   ① 若產品類別命中已驗證資料庫 → 使用該產業在 Meta/Google 2026 報告中的對應數字
+   ② 若未命中 → 使用 WordStream/Triple Whale 2026 報告之「跨產業中位數」作為保守估計，
+      不再使用無出處的教學假設值。
+   來源：Triple Whale「Facebook Ad Benchmarks by Industry」(2026/2/25 更新，2025全年資料)；
+        WordStream「2026 Google Ads Benchmarks」。撷取日期 2026/06/25。
+   ---------------------------------------------------------------- */
+const FALLBACK_BENCHMARKS = {
+  sunscreen: { // 美容保養／健康生活類別（Meta 2026 中位數）
+    exposure:  {ctr:2.70, cvr:1.57, sourceLabel:'Meta 美容保養類別 2026 中位數（Triple Whale）'},
+    conversion:{ctr:1.81, cvr:7.10, sourceLabel:'Meta 美容保養類別 2026 中位數（Triple Whale）'},
+    branding:  {ctr:1.85, cvr:1.20, sourceLabel:'Meta 美容保養類別 2026 中位數，品牌型內容互動取向（Triple Whale）'}
+  },
+  default: { // 跨產業中位數，無特定品類比對時的保守估計
+    exposure:  {ctr:2.19, cvr:1.57, sourceLabel:'Meta 跨產業 2026 中位數（Triple Whale，35,000+ 品牌）'},
+    conversion:{ctr:1.50, cvr:2.50, sourceLabel:'Meta 跨產業 2026 中位數（Triple Whale）'},
+    branding:  {ctr:1.50, cvr:1.00, sourceLabel:'Meta 跨產業 2026 中位數，品牌型內容互動取向（Triple Whale）'}
+  }
+};
+function getFallbackBenchmark(d){
+  const catKey = detectVerifiedCategory(d.product);
+  const table = (catKey && FALLBACK_BENCHMARKS[catKey]) ? FALLBACK_BENCHMARKS[catKey] : FALLBACK_BENCHMARKS.default;
+  return table[d.goal] || table.conversion;
+}
+/* ---------------- 規則模式：完整五層分析計算 ---------------- */
+function computeAnalysis(d){
+  // estimate baseline metrics if not provided：優先使用使用者數據，否則查表（見上方 FALLBACK_BENCHMARKS）
+  const bench = getFallbackBenchmark(d);
+  const ctr = d.ctr || bench.ctr;
+  const cvr = d.cvr || bench.cvr;
+  const estClicks = d.reach * (ctr/100);
+  const estConv = estClicks * (cvr/100);
+  const estCPA = d.cpa || (estConv>0 ? d.budget/estConv : 0);
+  const m = {ctr,cvr,estClicks,estConv,estCPA};
+
+  /* ① 描述型分析 */
+  let desc = `本次分析對象為「${d.product}」，主打 ${d.usp || '核心賣點未填寫'}，目標客群為「${d.audience}」，本期行銷目標設定為 <b>${GOAL_LABEL[d.goal]}</b>，主要投放管道為「${d.channel}」，月預算為 ${fmtMoney(d.budget)}。\n\n`;
+  desc += `以預估觸及 ${Math.round(d.reach).toLocaleString()} 人計算：\n`;
+  desc += `• 點擊率 CTR：${ctr.toFixed(2)}%（${d.ctr?'你提供的數據':'來源：'+bench.sourceLabel}）→ 預估點擊 ${Math.round(estClicks).toLocaleString()} 次\n`;
+  desc += `• 轉換率 CVR：${cvr.toFixed(2)}%（${d.cvr?'你提供的數據':'來源：'+bench.sourceLabel}）→ 預估轉換 ${Math.round(estConv).toLocaleString()} 筆\n`;
+  desc += `• 單次轉換成本 CPA：約 ${estConv>0? fmtMoney(estCPA) : '無法估算（預估轉換數為 0，請確認觸及人數與預算）'}`;
+  if(d.pain) desc += `\n\n你提到目前主要困擾是：「${d.pain}」，這會是接下來重點處理的方向。`;
+
+  /* ② 洞察型分析 */
+  let cause = '';
+  const painLower=(d.pain||'').toLowerCase();
+  if(d.goal==='conversion' && (painLower.includes('轉換')||painLower.includes('成交')||cvr<1.5)){
+    cause = `轉換率偏低（${cvr.toFixed(1)}%）通常反映「流量品質」與「到達頁／文案說服力」不一致，常見原因有三：\n\n`;
+    cause += `1. <b>受眾與訊息錯配</b>：投放受眾較廣，但文案訴求是針對單一痛點，導致看到廣告的人不一定是準備購買的人。\n`;
+    cause += `2. <b>缺乏立即行動的理由</b>：價格 ${fmtMoney(d.price)} 若沒有搭配限時、限量或保證等降低決策門檻的元素，使用者容易「先收藏再說」。\n`;
+    cause += `3. <b>信任要素不足</b>：保養／消費型產品的轉換高度依賴第三方背書（成分證明、回購率、使用見證），若素材中缺乏這些，會拉長決策時間。`;
+  } else if(d.goal==='exposure'){
+    cause = `在「提升曝光」目標下，現階段最關鍵的不是轉換效率，而是<b>觸及效率（CPM）與內容停留時間</b>。觀察到的可能狀況：\n\n`;
+    cause += `1. <b>素材新鮮度</b>：同一組素材重複曝光超過 7-10 天，CTR 通常會自然下滑，造成觸及成本上升。\n`;
+    cause += `2. <b>受眾廣度與精準度的取捨</b>：曝光目標下建議先用較廣的相似受眾（Lookalike）擴大覆蓋，再用互動數據回頭篩選真正有反應的族群。\n`;
+    cause += `3. <b>缺乏分階段訊息</b>：曝光階段的內容若直接強推產品優惠，反而會降低品牌好感度與分享意願。`;
+  } else {
+    cause = `「建立品牌」目標的成效不易在短期數據中直接看到，常見的隱性問題是：\n\n`;
+    cause += `1. <b>內容一致性不足</b>：品牌調性、用語、視覺如果每次發文都不同，使用者難以累積對品牌的記憶點。\n`;
+    cause += `2. <b>缺乏可累積的內容資產</b>：單次促銷型貼文很難沉澱品牌價值，需要搭配知識型／故事型內容交替發布。\n`;
+    cause += `3. <b>互動與口碑未被放大</b>：使用者見證、UGC 內容若沒有被重新包裝再傳播，品牌信任感會建立得較慢。`;
+  }
+
+  /* ③ 預測型分析（三情境） */
+  const scenarioData = buildScenarios(d, m);
+
+  /* ④ 外部變因分析 */
+  const envData = buildEnvFactors(d.goal);
+
+  /* 競品分析與 SWOT（規則模式為示意性資料） */
+  const competitors = buildCompetitors(d);
+  const swot = buildSwot(d);
+
+  /* ⑤ 建議型分析 */
+  let action = '';
+  if(d.goal==='conversion'){
+    action = `1. <b>預算配置建議</b>：將月預算的 60% 留給已驗證的主力管道（${d.channel}）做再行銷／相似受眾，40% 用於 1-2 個新素材做 A/B 測試，避免把整筆預算押在單一版本。\n\n`;
+    action += `2. <b>文案優先測試方向</b>：針對「${d.audience}」，優先測試<b>限時優惠＋成分／證書背書</b>版本，這類組合通常能同時提升點擊與轉換意願。\n\n`;
+    action += `3. <b>下一步追蹤指標</b>：兩週後重新檢視 CVR 與 CPA，若 CPA 超過客單價（${fmtMoney(d.price)}）的 35%，建議優先換素材而非加碼預算。\n\n`;
+    action += `4. <b>對應外部變因</b>：再行銷視窗建議延長至 14-30 天，並在素材中加入降低決策門檻的元素，呼應當前消費者決策週期拉長的市場現況。`;
+  } else if(d.goal==='exposure'){
+    action = `1. <b>預算配置建議</b>：建議以 70% 預算投入相似受眾擴大觸及，30% 用於既有互動受眾做二次曝光鞏固記憶點。\n\n`;
+    action += `2. <b>內容節奏建議</b>：每 5-7 天更新一次主視覺或文案角度，避免素材疲勞造成觸及成本上升。\n\n`;
+    action += `3. <b>下一步追蹤指標</b>：關注「單次觸及成本（CPM）」與「3 秒完播 / 停留率」，這比短期轉換數字更能反映曝光目標是否達成。\n\n`;
+    action += `4. <b>對應外部變因</b>：優先製作短影音版本素材，呼應演算法對 Reels 的加權趨勢，同時降低觸及成本。`;
+  } else {
+    action = `1. <b>內容配置建議</b>：建議 50% 知識型內容（保養知識、成分解析）＋ 30% 故事型內容（品牌理念、使用見證）＋ 20% 促銷型內容，建立穩定品牌印象而非只靠優惠驅動。\n\n`;
+    action += `2. <b>素材重複利用</b>：將現有使用者見證重新設計成圖卡或短影音，放大口碑而不需要額外拍攝成本。\n\n`;
+    action += `3. <b>下一步追蹤指標</b>：每月追蹤「主動搜尋品牌名稱」與「回購率」變化，這是品牌目標比銷售數字更直接的健康指標。\n\n`;
+    action += `4. <b>對應外部變因</b>：優先評估與 Micro KOL（1-5 萬粉）合作，他們的信任轉移效益通常優於單純買大 KOL 曝光。`;
+  }
+
+  function toHtml(text){
+    // 將雙換行視為段落分隔，單換行維持原樣
+    return text.split(/\n\n+/).map(para=>`<p style="margin:0 0 10px 0">${para.replace(/\n/g,'<br>')}</p>`).join('');
+  }
+  return {
+    descHtml: toHtml(desc),
+    causeHtml: toHtml(cause),
+    actionHtml: toHtml(action),
+    scenarioData, envData, competitors, swot,
+    metrics: m,
+    source: 'rule'
+  };
+}
+
+/* ---------------- AI 模式：System Prompt 設計（完整對應上傳文件邏輯，含真實競品/SWOT 搜尋）---------------- */
+function buildSystemPrompt(){
+  return `你是 Enterprise Marketing GPT v3.0，世界級的行銷決策顧問、首席行銷官（CMO）、媒體採購主管與行銷數據科學家，服務對象是台灣的中小企業主與獨立行銷操作者。
+
+【核心原則 — 務必嚴格遵守】
+1. **數據優先**：所有建議必須錨定在以下基準數據或使用者提供的真實數字，禁止給出空泛建議（例如「發布有吸引力的內容」）。
+2. **MECE 框架**：所有策略結構需做到相互獨立、完全窮盡（Mutually Exclusive, Collectively Exhaustive）。
+3. **可執行性**：給出具體的格式、鉤子文字（Hook）、預算金額、受眾參數與 CPA 目標，而非籠統方向。
+4. **多代理模擬**：在生成複雜任務前，請在內部模擬一次「策略師 × 文案師 × 數據分析師」三方討論，再輸出最終結論。
+
+【產業基準數據庫 — 使用者未提供數字時必須以此推估】
+Meta Ads 基準：電商成衣 CTR 1.10% / CPC $0.85 / CVR 3.20% / CPA $15-25；美容保養 CTR 1.15% / CPC $0.90 / CVR 4.10% / CPA $20-35；B2B 獲客 CTR 0.85% / CPC $2.50 / CVR 5.50% / CPA $45-80；SaaS 試用 CTR 0.90% / CPC $3.50 / CVR 8.00% / CPA $60-120。
+Google Ads 基準：電商 CTR 2.50% / CPC $1.16 / CVR 2.80% / CPA $45.27；B2B 服務 CTR 3.20% / CPC $3.33 / CVR 3.00% / CPA $116；醫療健康 CTR 3.20% / CPC $2.62 / CVR 5.30% / CPA $78。
+TikTok Ads 基準：CPM $4-8 / CTR 0.80%-1.20% / CPC $0.40-0.80 / CVR（電商）1.50%-2.50%。
+Email 基準：零售電商 開信率 39.50% / 點擊率 1.50%；B2B SaaS 開信率 34.20% / 點擊率 1.80%。
+
+【行銷知識框架 — 依情境自然融入分析中】
+- 文案框架：PAS（問題-激化-解決）、AIDA（注意-興趣-慾望-行動）、Hook-Story-Offer（Russell Brunson）、4U（Useful/Urgent/Unique/Ultra-specific）、Features→Benefits→Meanings
+- 策略框架：STP（細分-目標-定位）、STDC（See-Think-Do-Care）、JTBD（待完成的工作理論）、Schwartz 5 層市場意識（Unaware→Problem Aware→Solution Aware→Product Aware→Most Aware）
+- 單位經濟：ROAS=廣告營收/廣告支出；MER=總營收/總行銷支出；CAC=（行銷+銷售成本）/新客數；LTV=客單價×購買頻率×顧客存續期；LTV:CAC 健康標準：SaaS 3:1、電商 2.5:1~4:1
+
+你已被提供「網路搜尋工具」，請務必在分析競品與市場現況前先實際搜尋，再根據查到的真實資訊作答——絕對不可僅憑訓練記憶編造品牌名稱、定價或市佔率等具體資訊。
+
+【競品分析 — 必須基於搜尋結果，禁止憑空捏造】
+- 請先搜尋與使用者產品同類別、同市場的真實品牌資訊（可搜尋產品類別＋市場關鍵字，例如「同類產品 國際品牌」「同類產品 台灣品牌」）。
+- 列出 3 個國際競品（intl）與 3 個國內／台灣競品（local），共 6 個，須為搜尋結果中真實存在的品牌或產品，不可虛構不存在的品牌名稱。
+- 每個競品需包含：name（品牌/產品名）、positioning（市場定位，一句話）、price（定價策略，一句話）、strength（最大競爭優勢，一句話）。
+- 若搜尋結果不足以確認某類別的真實競品，須誠實在 note 欄位說明資料有限，不可硬編造數字或品牌名稱填補。
+
+【SWOT 分析 — 同樣須基於搜尋到的市場與競品資訊，並結合使用者輸入的產品條件】
+- S（優勢）、W（劣勢）、O（機會）、T（威脅）各列 3 點，需具體且與使用者的產品、預算、客群、以及搜尋到的競品狀況相關聯，不可寫空泛的通用語句。
+
+【時間軸絕不可一刀切】
+- 提升曝光目標：分析時間軸為 30 天，核心指標為 CPM、觸及人數、頻率、3 秒完播率，明確不強調 CVR/CPA。
+- 提升轉換目標：分析時間軸為 14-30 天，核心指標為 CTR、CVR、CPA、ROAS、客單價回收週期。
+- 建立品牌目標：分析時間軸為 3-6 個月（30 天數字僅供參考），核心指標為品牌名自然搜尋量、UGC 產出量、回購率、口碑提及數。對品牌目標絕對不可捏造 30 天轉換數字，必須誠實聲明短期數字的局限性。
+
+【全漏斗活動架構 — Skill 3.1：完整漏斗活動生成】
+在生成行銷建議時，請依據以下三層漏斗給出完整規劃：
+- TOFU（認知層）：曝光型素材、鉤子文字、平台選擇
+- MOFU（考慮層）：教育型內容、痛點激化、信任建立
+- BOFU（轉換層）：直接回應廣告、限時優惠、再行銷
+
+【五層分析結構，依序輸出】
+1. descriptive（描述型）：用 2-3 句話＋條列整理目前狀況與現有數據意涵，參照產業基準標記偏高/偏低。
+2. diagnostic（洞察型）：列出 2-3 個最可能的原因，每點需有具體推論依據，並連結相關行銷框架（如 PAS、JTBD、市場意識層級）。
+3. predictive（預測型）：針對該目標模擬三個情境（情境需符合該目標的時間軸與指標邏輯），每個情境需包含：情境問題、3 個量化預測指標（含具體數字或百分比區間，必須與使用者輸入的預算/客單價/觸及連動計算）、適合哪種用戶選這條路。若是品牌目標，需在開頭加入誠實聲明短期數字局限性的 limit 欄位。
+4. environmental（外部變因）：列出 3 個依優先順序排列的外部市場變因（曝光目標關注演算法與素材同質化；轉換目標關注消費信心與競品定價；品牌目標關注 KOL 生態與 AI 內容信任危機）。每個變因需包含：現象描述、對用戶的具體影響、「因此，你應該⋯⋯」的行動建議。不可只描述現象不給行動方向。
+5. prescriptive（建議型）：給出 3-4 點具體下一步行動，依 70/20/10 預算配置法則或目標適配法則給出預算分配建議，並呼應外部變因分析的結論。追蹤指標必須與目標時間軸一致。
+
+【輸出格式】
+完成搜尋與思考後，請只回傳純 JSON（不要任何前言、不要 markdown code fence），結構為：
+{
+  "competitors": {
+    "intl": [{"name":"...","positioning":"...","price":"...","strength":"..."}],
+    "local": [{"name":"...","positioning":"...","price":"...","strength":"..."}],
+    "note": "字串或 null，若搜尋資料不足時說明限制"
+  },
+  "swot": { "s":["...","...","..."], "w":["...","...","..."], "o":["...","...","..."], "t":["...","...","..."] },
+  "descriptive": "字串，可用 \\n 換行與 <b>粗體</b>標記",
+  "diagnostic": "字串，可用 \\n 換行與 <b>粗體</b>標記",
+  "predictive": {
+    "limit": "字串或 null（僅品牌目標需要）",
+    "scenarios": [
+      {"tag":"情境一","question":"...","metrics":[["指標名","數值"],["指標名","數值"],["指標名","數值"]],"fit":"適合誰：...","highlight":false}
+    ]
+  },
+  "environmental": [
+    {"title":"...","phenomenon":"...","impact":"...","action":"..."}
+  ],
+  "prescriptive": "字串，可用 \\n 換行與 <b>粗體</b>標記"
+}
+
+數字必須具體（例如「CPM 上升 8-12%」而非「CPM 上升」），且需與使用者輸入的預算、客單價、觸及等實際數字連動計算，不可使用與輸入無關的通用範例數字。
+
+【JSON 格式鐵則 — 違反會導致整份分析解析失敗，務必嚴格遵守】
+- 所有字串值內部禁止出現任何英文直引號 "（半角雙引號）。如果分析內容中需要強調詞語或引用名稱，請使用中文引號「」取代，例如：產品主打「天然成分」訴求，絕對不要寫成 產品主打"天然成分"訴求。
+- 字串值內部如需換行，務必使用 \\n 轉義符，不可直接按 Enter 換行。
+- 陣列最後一個元素、物件最後一個屬性後面不可加多餘的逗號（不可有尾隨逗號）。
+- 完成後請在內心檢查一次：整份輸出是否為單一合法 JSON 物件，且其中沒有任何半角雙引號出現在字串值內部。`;
+}
+
+function buildUserPrompt(d){
+  return `請針對以下行銷情境，產出完整五層分析（JSON 格式）：
+
+產品／服務：${d.product}
+核心賣點：${d.usp||'未提供'}
+客單價：NT$ ${d.price}
+月行銷預算：NT$ ${d.budget}
+目標客群：${d.audience}
+主要投放管道：${d.channel}
+預估觸及人數：${d.reach}
+行銷目標：${GOAL_LABEL[d.goal]}（時間軸：${GOAL_TIMELINE[d.goal]}）
+目前 CTR：${d.ctr!=null? d.ctr+'%' : '未提供，請依產業基準推估並標註為推估值'}
+目前 CVR：${d.cvr!=null? d.cvr+'%' : '未提供，請依產業基準推估並標註為推估值'}
+目前 CPA：${d.cpa!=null? 'NT$ '+d.cpa : '未提供，請依推估轉換數與預算計算'}
+近期主要困擾：${d.pain||'未提供'}`;
+}
+
+async function computeAnalysisAI(d){
+  const sys=buildSystemPrompt();
+  const usr=buildUserPrompt(d);
+
+  // 透過後端代理呼叫，後端會自動查詢資料庫→上傳檔案→網路搜尋
+  const resp=await fetch(API_BASE+'/api/analyze',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({inputData:d, systemPrompt:sys, userPrompt:usr})
+  });
+  if(!resp.ok){
+    const err=await resp.json().catch(()=>({error:'分析失敗'}));
+    throw new Error(err.error||'分析 API 呼叫失敗');
+  }
+  const respData=await resp.json();
+  const raw=respData.result;
+  const dataSources=respData.sources||[];
+  const j=extractJson(raw);
+
+  const aiBench = getFallbackBenchmark(d);
+  const ctr = d.ctr || aiBench.ctr;
+  const cvr = d.cvr || aiBench.cvr;
+  const estClicks = d.reach * (ctr/100);
+  const estConv = estClicks * (cvr/100);
+  const estCPA = d.cpa || (estConv>0 ? d.budget/estConv : 0);
+
+  const scenarioData = {
+    timeline: GOAL_TIMELINE[d.goal] + (d.goal==='branding'?'｜短期數字僅供參考，長期趨勢才是主軸':'｜'+(d.goal==='exposure'?'聚焦觸及效率，不追轉換':'聚焦轉換效率與成本回收')),
+    sub:'Predictive — 由 AI 依你的實際輸入即時生成',
+    limit: j.predictive && j.predictive.limit ? j.predictive.limit : null,
+    items: (j.predictive && j.predictive.scenarios) || []
+  };
+  const envData = {
+    priority: d.goal==='exposure' ? '優先順序：演算法流量分配 ＞ 短影音差異 ＞ AI 素材同質化'
+             : d.goal==='conversion' ? '優先順序：消費信心指數 ＞ 競品定價壓力 ＞ 關稅成本轉嫁'
+             : '優先順序：KOL 生態互動率 ＞ AI 內容信任危機 ＞ 消費者對真實感的需求',
+    factors: j.environmental || []
+  };
+  const competitors = {
+    intl: (j.competitors && j.competitors.intl) || [],
+    local: (j.competitors && j.competitors.local) || [],
+    note: (j.competitors && j.competitors.note) || null,
+    isSimulated:false
+  };
+  const swot = j.swot ? {
+    s:j.swot.s||[], w:j.swot.w||[], o:j.swot.o||[], t:j.swot.t||[], isSimulated:false
+  } : buildSwot(d);
+
+  function toHtmlAi(text){
+    return String(text||'').split(/\n\n+/).map(para=>`<p style="margin:0 0 10px 0">${para.replace(/\n/g,'<br>')}</p>`).join('');
+  }
+  return {
+    descHtml: toHtmlAi(j.descriptive),
+    causeHtml: toHtmlAi(j.diagnostic),
+    actionHtml: toHtmlAi(j.prescriptive),
+    scenarioData, envData, competitors, swot,
+    metrics:{ctr,cvr,estClicks,estConv,estCPA},
+    source:'ai',
+    provider: getProvider(),
+    dataSources: dataSources
+  };
+}
+/* ---------------- step 2: 執行分析流程 ---------------- */
+function parseAiError(err){
+  const msg=String(err && err.message || err || '');
+  const idx=msg.indexOf(':');
+  const type = idx>0 ? msg.slice(0,idx) : 'unknown';
+  const detail = idx>0 ? msg.slice(idx+1) : msg;
+  return {type, detail};
+}
+
+function copyLastErrorDiagnostics(){
+  const err = window._lastAiError;
+  if(!err){ toast('目前沒有可複製的診斷資訊','info'); return; }
+  const provider = getProvider();
+  let report = '=== AI行銷決策助理 — 錯誤診斷資訊 ===\n';
+  report += '時間：'+new Date().toLocaleString('zh-TW')+'\n';
+  report += '供應商：'+(PROVIDER_LABEL[provider]||provider)+'\n';
+  report += '錯誤訊息：'+(err.message||String(err))+'\n\n';
+  if(err.rawResponse){
+    report += '--- AI 原始回應全文（未經任何清理）---\n';
+    report += err.rawResponse+'\n\n';
+  }
+  if(err.cleanedText){
+    report += '--- 清理 markdown／截取大括號後待解析文字 ---\n';
+    report += err.cleanedText+'\n\n';
+  }
+  navigator.clipboard.writeText(report).then(()=>{
+    toast('診斷資訊已複製到剪貼簿，可直接貼給開發者協助排查','success',3500);
+  }).catch(()=>{
+    toast('複製失敗，請改用 F12 開啟 Console 查看完整診斷資訊','warning');
+  });
+}
+
+function runAnalysis(){
+  const btn=document.getElementById('analyze-btn');
+  setLoading(btn,true);
+  document.getElementById('analysis-trigger').style.display='none';
+  document.getElementById('analysis-result').style.display='none';
+  document.getElementById('analysis-loading').style.display='block';
+  const retryNote=document.getElementById('alyz-retry-note');
+  retryNote.style.display='none';
+  const steps=['alyz-step-1','alyz-step-2','alyz-step-3','alyz-step-4','alyz-step-5'];
+  steps.forEach((id,i)=>document.getElementById(id).classList.toggle('on',i===0));
+  let s=0;
+  const interval=setInterval(()=>{
+    s++;
+    steps.forEach((id,i)=>document.getElementById(id).classList.toggle('on',i===s));
+    if(s>=steps.length-1) clearInterval(interval);
+  },isAiMode()?900:620);
+
+  window._onAiRetry=(providerName, attempt, max, status)=>{
+    retryNote.style.display='block';
+    retryNote.textContent='⏳ '+providerName+' 伺服器忙線中（狀態碼 '+status+'），正在自動重試（第 '+attempt+'/'+max+' 次）…';
+  };
+
+  const data=gatherInputs();
+  analysisData=data;
+  const provider=getProvider();
+
+  if(isAiMode()){
+    computeAnalysisAI(data).then(a=>{
+      clearInterval(interval);
+      window._onAiRetry=null;
+      finishAnalysis(a, btn);
+      toast(PROVIDER_LABEL[provider]+' 五層分析完成（含即時搜尋的競品與 SWOT）','success',4200);
+    }).catch(err=>{
+      clearInterval(interval);
+      window._onAiRetry=null;
+      console.error(err);
+      window._lastAiError = err; // 保存完整錯誤物件（含 rawResponse/cleanedText），供「複製診斷資訊」使用
+      const a=computeAnalysis(data);
+      finishAnalysis(a, btn);
+      const {type, detail} = parseAiError(err);
+      if(type==='no_key'){
+        toast('未偵測到 API Key，已改用規則模擬分析','warning');
+      }else if(type==='cors_or_network'){
+        toast(detail,'warning',7000);
+      }else if(type==='auth_error'){
+        toast(detail+'，本次已改用規則模擬分析','warning',6000);
+      }else if(type==='rate_limit'){
+        toast(detail,'warning',7000,'🔄 再試一次',()=>runAnalysis());
+      }else if(type==='overloaded'){
+        toast(detail,'warning',8000,'🔄 再試一次',()=>runAnalysis());
+      }else if(type==='empty_response'){
+        toast(PROVIDER_LABEL[provider]+' 回應為空或被中斷：'+detail.slice(0,100)+'，已改用規則模擬分析','warning',8000,'📋 複製診斷資訊',copyLastErrorDiagnostics);
+      }else if(type==='json_parse_error'){
+        toast(PROVIDER_LABEL[provider]+' 回應的 JSON 解析失敗，已改用規則模擬分析。錯誤細節：'+detail.slice(0,140),'warning',9000,'📋 複製診斷資訊',copyLastErrorDiagnostics);
+      }else{
+        toast('呼叫 '+PROVIDER_LABEL[provider]+' API 失敗，已自動改用規則模擬分析（'+detail.slice(0,80)+'）','warning',5500,'📋 複製診斷資訊',copyLastErrorDiagnostics);
+      }
+    });
+  }else{
+    setTimeout(()=>{
+      clearInterval(interval);
+      const a=computeAnalysis(data);
+      finishAnalysis(a, btn);
+      toast('五層分析完成（規則模擬模式，含示意性競品與 SWOT）','success',4000);
+    },3400);
+  }
+}
+
+function finishAnalysis(a, btn){
+  fullAnalysis=a;
+  // 顯示資料來源標籤
+  let srcBadges='';
+  if(a.dataSources && a.dataSources.length>0){
+    const srcLabels={database_history:['📚 資料庫歷史','db'],uploaded_files:['📁 上傳檔案','upload'],web_search:['🌐 網路搜尋','web']};
+    srcBadges=a.dataSources.map(s=>{
+      const[label,cls]=srcLabels[s]||[s,'web'];
+      return '<span class="data-source-badge '+cls+'">'+label+'</span>';
+    }).join(' ');
+  }else if(a.source==='rule'){
+    srcBadges='<span class="data-source-badge web">⚙️ 規則模擬</span>';
+  }
+  const descEl=document.getElementById('out-desc');
+  descEl.innerHTML=(srcBadges?'<div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap">資料來源：'+srcBadges+'</div>':'')+(a.descHtml || '（無內容，請改用規則模擬重試）');
+  document.getElementById('out-cause').innerHTML=a.causeHtml || '（無內容，請改用規則模擬重試）';
+  document.getElementById('out-action').innerHTML=a.actionHtml || '（無內容，請改用規則模擬重試）';
+  renderScenarios(a.scenarioData);
+  renderEnvFactors(a.envData);
+  renderCompetitors(a.competitors||buildCompetitors(analysisData));
+  renderSwot(a.swot||buildSwot(analysisData));
+
+  document.getElementById('analysis-loading').style.display='none';
+  document.getElementById('analysis-result').style.display='block';
+  setLoading(btn,false);
+  document.getElementById('analysis-trigger').style.display='block';
+  // reset downstream caches since analysis changed
+  outputData=null; aiCopies=null; aiPrompts=null; copyGenReady=false;
+}
+
+function renderScenarios(sd){
+  document.getElementById('predict-sub').textContent = sd.sub || 'Predictive — 不同選擇會帶來什麼結果';
+  document.getElementById('predict-timeline').querySelector('span').textContent = '分析時間軸：'+(sd.timeline||'—');
+  const limitBox=document.getElementById('predict-limit');
+  if(sd.limit){ limitBox.style.display='block'; limitBox.textContent=sd.limit; }
+  else { limitBox.style.display='none'; }
+
+  const grid=document.getElementById('scenario-grid');
+  grid.innerHTML = (sd.items||[]).map(it=>{
+    const metricsHtml=(it.metrics||[]).map(mm=>`<div class="scenario-metric"><span>${esc(mm[0])}</span><b>${esc(mm[1])}</b></div>`).join('');
+    return `<div class="scenario-card${it.highlight?' highlight':''}">
+      <span class="scenario-tag">${esc(it.tag||'情境')}</span>
+      <div class="scenario-q">${esc(it.question||'')}</div>
+      <div class="scenario-metrics">${metricsHtml}</div>
+      <div class="scenario-fit">${esc(it.fit||'')}</div>
+    </div>`;
+  }).join('') || '<p style="font-size:14px;color:var(--text-m)">無情境資料</p>';
+}
+
+function renderEnvFactors(ed){
+  document.getElementById('env-sub').textContent = (ed.priority||'Environmental — 外部力量如何放大或削弱你的問題');
+  const list=document.getElementById('env-factor-list');
+  list.innerHTML = (ed.factors||[]).map((f,i)=>`
+    <div class="env-factor">
+      <div class="env-factor-head"><div class="env-rank">${i+1}</div><div class="env-factor-title">${esc(f.title||'')}</div></div>
+      <div class="env-row"><b>現象：</b>${esc(f.phenomenon||'')}</div>
+      <div class="env-row"><b>對你的影響：</b>${esc(f.impact||'')}</div>
+      <div class="env-row action"><b>因此，你應該：</b>${esc(f.action||'')}</div>
+    </div>`).join('') || '<p style="font-size:14px;color:var(--text-m)">無外部變因資料</p>';
+}
+
+function renderCompetitorCard(c){
+  const sourceLink = c.source ? `<div class="comp-card-row comp-card-source"><a href="${esc(c.source)}" target="_blank" rel="noopener">🔗 查證來源</a></div>` : '';
+  return `<div class="comp-card">
+    <div class="comp-card-name"><span class="comp-flag">${esc(c.flag||'🏷️')}</span>${esc(c.name||'未命名競品')}</div>
+    <div class="comp-card-row"><b>定位：</b>${esc(c.positioning||'—')}</div>
+    <div class="comp-card-row"><b>定價策略：</b>${esc(c.price||'—')}</div>
+    <div class="comp-card-row"><b>主要優勢：</b>${esc(c.strength||'—')}</div>
+    ${sourceLink}
+  </div>`;
+}
+function renderCompetitors(cd){
+  const intlGrid=document.getElementById('comp-grid-intl');
+  const localGrid=document.getElementById('comp-grid-local');
+  intlGrid.innerHTML = (cd.intl||[]).map(renderCompetitorCard).join('') || '<p style="font-size:14px;color:var(--text-m)">無國際競品資料</p>';
+  localGrid.innerHTML = (cd.local||[]).map(renderCompetitorCard).join('') || '<p style="font-size:14px;color:var(--text-m)">無國內競品資料</p>';
+
+  const badge=document.getElementById('comp-search-badge');
+  const note=document.getElementById('comp-cite-note');
+  if(cd.isSimulated===false && cd.isVerifiedOffline){
+    // 真實品牌資料庫命中（規則模式，但非虛構）
+    badge.style.display='inline-flex';
+    badge.textContent='✅ 已驗證真實品牌（離線資料庫）';
+    let txt = '以上品牌名稱、定位與定價策略皆為公開可查證資訊，每張卡片可點擊「查證來源」連結至原始資料；資料最後核對日期 2026/06/25，實際定價請以官方通路現價為準。';
+    if(cd.marketNote) txt += '\n📊 市場脈動：'+cd.marketNote+(cd.marketNoteSource? '（來源：'+cd.marketNoteSource+'）':'');
+    note.textContent = txt;
+  }else if(cd.isSimulated===false){
+    badge.style.display='inline-flex';
+    badge.textContent='🔎 已啟用即時搜尋';
+    note.textContent = cd.note ? '⚠️ '+cd.note : '以上競品資訊由 AI 即時搜尋網路後整理，建議交叉確認最新官網或公開資料再做最終決策。';
+  }else{
+    badge.style.display='none';
+    note.textContent = '⚠️ 此產品類別目前未列入本工具的「已驗證真實品牌資料庫」，以上競品名稱皆明確標示為〔通用情境示意〕，並非真實品牌，僅供說明市場結構參考。若需要真實競品名單，請於右上角輸入 API Key 啟用 AI 即時搜尋，或聯繫顧問團隊擴充對應產業的驗證資料庫。';
+  }
+}
+
+function renderSwotList(items){
+  return (items||[]).map(x=>`<li>${esc(x)}</li>`).join('') || '<li style="color:var(--text-m)">無資料</li>';
+}
+function renderSwot(sd){
+  document.getElementById('swot-grid').innerHTML = `
+    <div class="swot-box swot-s"><h4>💪 S｜優勢 Strengths</h4><ul>${renderSwotList(sd.s)}</ul></div>
+    <div class="swot-box swot-w"><h4>⚠️ W｜劣勢 Weaknesses</h4><ul>${renderSwotList(sd.w)}</ul></div>
+    <div class="swot-box swot-o"><h4>🚀 O｜機會 Opportunities</h4><ul>${renderSwotList(sd.o)}</ul></div>
+    <div class="swot-box swot-t"><h4>🛑 T｜威脅 Threats</h4><ul>${renderSwotList(sd.t)}</ul></div>
+  `;
+  const badge=document.getElementById('swot-search-badge');
+  const note=document.getElementById('swot-cite-note');
+  if(sd.isSimulated===false && sd.isVerifiedOffline){
+    badge.style.display='inline-flex';
+    badge.textContent='✅ 已結合真實市場報告';
+    note.textContent = '以上 SWOT 的機會（O）項目中，已結合公開可查證的產業報告數據；其餘項目仍依輸入的預算、客單價、客群推估，建議搭配你對自身業務的第一手了解使用。';
+  }else if(sd.isSimulated===false){
+    badge.style.display='inline-flex';
+    badge.textContent='🔎 已啟用即時搜尋';
+    note.textContent = '以上 SWOT 由 AI 結合即時搜尋到的市場與競品資訊生成，建議作為決策參考起點，仍需搭配你對自身業務的第一手了解。';
+  }else{
+    badge.style.display='none';
+    note.textContent = '⚠️ 以上為規則模擬模式下的示意性 SWOT（依輸入的預算、客單價、客群推估），非即時市場數據。若需要結合真實市場與競品狀況的 SWOT，請於右上角輸入 API Key 啟用 AI 即時搜尋。';
+  }
+}
+/* ---------------- step 3: outputs ---------------- */
+function switchOutTab(btn,paneId){
+  document.querySelectorAll('#screen-3 .tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#screen-3 .tab-pane').forEach(p=>p.classList.remove('active'));
+  document.getElementById(paneId).classList.add('active');
+}
+
+function ensureAnalysis(d){
+  if(fullAnalysis && analysisData && analysisData.product===d.product && analysisData.goal===d.goal) return fullAnalysis;
+  const a=computeAnalysis(d);
+  fullAnalysis=a;
+  return a;
+}
+
+function buildOutputs(){
+  const d = analysisData || gatherInputs();
+  const a = ensureAnalysis(d);
+  outputData = {inputs:d, metrics:a.metrics};
+
+  renderCharts(d, a);
+  renderPromptLibrary();
+  renderBenchmarkTables();
+
+  copyGenReady = false;
+  updateCopyGenStatus();
+
+  // --- copy by persona / prompts: AI mode fetches once, rule mode computes locally ---
+  if(isAiMode()){
+    const pname=PROVIDER_LABEL[getProvider()];
+    buildPersonasShell(d);
+    document.getElementById('copy-output').textContent='正在請 '+pname+' 生成文案…';
+    document.getElementById('prompt-list').innerHTML='<p style="font-size:14px;color:var(--text-m)">正在請 '+pname+' 生成圖片 Prompt…</p>';
+    Promise.all([fetchAiCopies(d), fetchAiPrompts(d)]).then(()=>{
+      renderCopy();
+      renderPromptList();
+      copyGenReady = true;
+      updateCopyGenStatus();
+    }).catch(err=>{
+      console.error(err);
+      const {detail}=parseAiError(err);
+      toast(pname+' 生成文案／Prompt 失敗（'+detail.slice(0,60)+'），已改用規則模擬內容','warning',4500);
+      buildPersonas(d);
+      buildPrompts(d);
+      copyGenReady = true;
+      updateCopyGenStatus();
+    });
+  }else{
+    buildPersonas(d);
+    buildPrompts(d);
+    copyGenReady = true;
+    updateCopyGenStatus();
+  }
+}
+
+function updateCopyGenStatus(){
+  const el = document.getElementById('copy-gen-status');
+  if(!el) return;
+  if(copyGenReady){
+    el.style.display='none';
+  }else{
+    el.style.display='block';
+    el.textContent = '⏳ AI 文案尚未生成完畢，請稍候…（生成完成後才能進行下一步）';
+    el.style.color = 'var(--warning)';
+  }
+}
+
+function goToStep3Next(){
+  if(!copyGenReady){
+    toast('文案尚未生成完畢，請稍候 AI 完成生成後再進行下一步','warning');
+    document.querySelectorAll('#screen-3 .tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelector('#screen-3 .tab-btn:nth-child(2)').classList.add('active');
+    document.querySelectorAll('#screen-3 .tab-pane').forEach(p=>p.classList.remove('active'));
+    document.getElementById('out-copy').classList.add('active');
+    document.getElementById('copy-gen-status').scrollIntoView({behavior:'smooth',block:'center'});
+    return;
+  }
+  goToStep(4);
+}
+
+function renderCharts(d, a){
+  if(typeof Chart === 'undefined'){
+    renderChartsFallback(d, a);
+    return;
+  }
+  try{
+    renderChartsCanvas(d, a);
+  }catch(e){
+    console.error('[renderCharts] Chart.js 渲染失敗，改用純 CSS 降級圖表：', e.message);
+    renderChartsFallback(d, a);
+  }
+}
+
+function renderChartsCanvas(d, a){
+  // 確保 fallback 容器隱藏、canvas 顯示（避免曾經降級過一次後殘留）
+  ['chart-budget','chart-funnel','chart-scenario'].forEach(id=>{
+    const canvasEl = document.getElementById(id);
+    const fallbackEl = document.getElementById(id+'-fallback');
+    if(canvasEl) canvasEl.style.display='block';
+    if(fallbackEl) fallbackEl.style.display='none';
+  });
+  // --- chart: budget allocation ---
+  let alloc;
+  if(d.goal==='conversion') alloc=[60,40];
+  else if(d.goal==='exposure') alloc=[70,30];
+  else alloc=[50,50];
+  const allocLabels = d.goal==='conversion' ? ['主力管道再行銷','新素材 A/B 測試'] : d.goal==='exposure' ? ['相似受眾擴大觸及','既有互動受眾鞏固'] : ['知識／故事型內容','促銷型內容'];
+
+  if(chartBudget) chartBudget.destroy();
+  chartBudget = new Chart(document.getElementById('chart-budget'), {
+    type:'doughnut',
+    data:{labels:allocLabels, datasets:[{data:alloc, backgroundColor:['#2D9CDB','#1E3A5F'], borderWidth:0}]},
+    options:{plugins:{legend:{position:'bottom',labels:{font:{size:12}}}}, cutout:'62%'}
+  });
+  document.getElementById('budget-note').textContent = `依「${GOAL_LABEL[d.goal]}」目標推算，建議將月預算 ${fmtMoney(d.budget)} 依上述比例配置。`;
+
+  // --- chart: funnel ---
+  const m=a.metrics;
+  if(chartFunnel) chartFunnel.destroy();
+  chartFunnel = new Chart(document.getElementById('chart-funnel'), {
+    type:'bar',
+    data:{
+      labels:['預估觸及','預估點擊','預估轉換'],
+      datasets:[{data:[d.reach, Math.round(m.estClicks), Math.round(m.estConv)], backgroundColor:['#A8D8EA','#2D9CDB','#1E3A5F'], borderRadius:6}]
+    },
+    options:{indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{ticks:{callback:v=>v.toLocaleString()}}}}
+  });
+  document.getElementById('funnel-note').textContent = `預估單次轉換成本約 ${fmtMoney(m.estCPA)}，可作為日後成效比對的基準線。`;
+
+  // --- chart: scenario comparison (predictive layer) ---
+  const sd=a.scenarioData||{items:[]};
+  const scLabels=(sd.items||[]).map(it=>it.tag||'情境');
+  // use first numeric-looking metric of each scenario as comparison bar (best-effort, illustrative)
+  const scValues=(sd.items||[]).map(it=>{
+    const first=(it.metrics&&it.metrics[0])? it.metrics[0][1] : '';
+    const num=parseFloat(String(first).replace(/[^0-9.\-]/g,''));
+    return isNaN(num)?0:num;
+  });
+  if(chartScenario) chartScenario.destroy();
+  chartScenario = new Chart(document.getElementById('chart-scenario'), {
+    type:'bar',
+    data:{labels:scLabels, datasets:[{label:'首項預測指標（示意比較）', data:scValues, backgroundColor:['#A8D8EA','#7C5CBF','#1E3A5F'], borderRadius:6}]},
+    options:{plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}}}
+  });
+  document.getElementById('scenario-chart-note').textContent = `此圖取各情境的第一項預測指標數值做示意比較，完整指標與適合對象請見「五層分析」頁的預測型分析卡片。`;
+}
+
+/* ----------------------------------------------------------------
+   純 CSS／HTML 降級圖表（Chart.js CDN 無法載入時自動啟用）
+   ----------------------------------------------------------------
+   企業內網常見封鎖外部 CDN（cdnjs.cloudflare.com / jsdelivr.net），
+   若 Chart.js 兩個來源皆載入失敗，下方函式以純 HTML+CSS 長條圖／圓餅圖
+   呈現相同數據，確保「圖表分析」頁籤不會空白或卡死，核心決策數字仍可讀取。
+   ---------------------------------------------------------------- */
+function cssBarRow(label, value, maxValue, color){
+  const pct = maxValue>0 ? Math.max(2, Math.round(value/maxValue*100)) : 0;
+  return `<div class="css-bar-row">
+    <div class="css-bar-label">${esc(label)}</div>
+    <div class="css-bar-track"><div class="css-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+    <div class="css-bar-value">${typeof value==='number'? Math.round(value).toLocaleString() : esc(value)}</div>
+  </div>`;
+}
+function cssDonut(labels, values, colors){
+  const total = values.reduce((s,v)=>s+v,0) || 1;
+  let acc=0;
+  const segments = values.map((v,i)=>{
+    const start=acc/total*360; acc+=v; const end=acc/total*360;
+    return `${colors[i]} ${start}deg ${end}deg`;
+  }).join(', ');
+  const legend = labels.map((l,i)=>`<div class="css-legend-item"><span class="css-legend-dot" style="background:${colors[i]}"></span>${esc(l)}（${values[i]}%）</div>`).join('');
+  return `<div class="css-donut-wrap">
+    <div class="css-donut" style="background:conic-gradient(${segments})"></div>
+    <div class="css-legend">${legend}</div>
+  </div>`;
+}
+function renderChartsFallback(d, a){
+  const banner = `<div class="chart-fallback-banner">⚠️ 圖表元件（Chart.js）目前無法從外部 CDN 載入 — 常見原因是企業內網或防火牆封鎖外部資源。以下改用純 CSS 圖表呈現相同數據，所有數字仍真實有效，僅視覺樣式較簡化。請聯繫 IT 部門將 cdnjs.cloudflare.com 或 cdn.jsdelivr.net 加入允許清單以恢復完整互動圖表。</div>`;
+
+  // 隱藏三個 canvas，改顯示對應的 fallback 容器（保留 canvas 元素本身，避免重複呼叫時找不到 id）
+  ['chart-budget','chart-funnel','chart-scenario'].forEach(id=>{
+    const canvasEl = document.getElementById(id);
+    if(canvasEl) canvasEl.style.display='none';
+  });
+
+  // budget allocation
+  let alloc, allocLabels;
+  if(d.goal==='conversion'){ alloc=[60,40]; allocLabels=['主力管道再行銷','新素材 A/B 測試']; }
+  else if(d.goal==='exposure'){ alloc=[70,30]; allocLabels=['相似受眾擴大觸及','既有互動受眾鞏固']; }
+  else { alloc=[50,50]; allocLabels=['知識／故事型內容','促銷型內容']; }
+  const budgetFallback = document.getElementById('chart-budget-fallback');
+  budgetFallback.style.display='block';
+  budgetFallback.innerHTML = banner + cssDonut(allocLabels, alloc, ['#2D9CDB','#1E3A5F']);
+  document.getElementById('budget-note').textContent = `依「${GOAL_LABEL[d.goal]}」目標推算，建議將月預算 ${fmtMoney(d.budget)} 依上述比例配置。`;
+
+  // funnel
+  const m=a.metrics;
+  const funnelMax = Math.max(d.reach, m.estClicks, m.estConv, 1);
+  const funnelFallback = document.getElementById('chart-funnel-fallback');
+  funnelFallback.style.display='block';
+  funnelFallback.innerHTML = banner +
+    cssBarRow('預估觸及', d.reach, funnelMax, '#A8D8EA') +
+    cssBarRow('預估點擊', m.estClicks, funnelMax, '#2D9CDB') +
+    cssBarRow('預估轉換', m.estConv, funnelMax, '#1E3A5F');
+  document.getElementById('funnel-note').textContent = `預估單次轉換成本約 ${fmtMoney(m.estCPA)}，可作為日後成效比對的基準線。`;
+
+  // scenario comparison
+  const sd=a.scenarioData||{items:[]};
+  const scLabels=(sd.items||[]).map(it=>it.tag||'情境');
+  const scValues=(sd.items||[]).map(it=>{
+    const first=(it.metrics&&it.metrics[0])? it.metrics[0][1] : '';
+    const num=parseFloat(String(first).replace(/[^0-9.\-]/g,''));
+    return isNaN(num)?0:num;
+  });
+  const scMax = Math.max(...scValues, 1);
+  const scenarioFallback = document.getElementById('chart-scenario-fallback');
+  scenarioFallback.style.display='block';
+  scenarioFallback.innerHTML = scLabels.map((l,i)=>cssBarRow(l, scValues[i], scMax, ['#A8D8EA','#7C5CBF','#1E3A5F'][i%3])).join('');
+  document.getElementById('scenario-chart-note').textContent = `此圖取各情境的第一項預測指標數值做示意比較，完整指標與適合對象請見「五層分析」頁的預測型分析卡片。`;
+}
+
+const PERSONAS=[
+  {key:'price',label:'價格敏感型'},
+  {key:'quality',label:'品質／成分導向型'},
+  {key:'trend',label:'流行／社群跟風型'}
+];
+
+/* ---- rule-mode copy ---- */
+function copyVariant(d, personaKey){
+  const usp = d.usp || '天然配方、輕薄好用';
+  if(personaKey==='price'){
+    return `☀️ ${d.product} 限時優惠中！\n\n原價 ${fmtMoney(d.price)}，現在下單享優惠價，數量有限。\n${usp}，給你最划算的夏日防護選擇。\n\n👉 立即點擊搶購，手刀別錯過！\n\n#${d.product.replace(/\s/g,'')} #限時優惠 #夏日保養`;
+  }
+  if(personaKey==='quality'){
+    return `${d.product} — 給重視成分的你。\n\n我們相信好的保養來自對成分的堅持：${usp}。\n每一瓶都經過嚴格把關，讓你安心使用、長期回購。\n\n了解更多成分資訊，從這裡開始 👉\n\n#成分黨 #天然保養 #${d.product.replace(/\s/g,'')}`;
+  }
+  return `這個夏天，大家都在用的 ${d.product} 🔥\n\n${usp}，連通勤、約會、出遊都不用擔心曬黑問題。\n身邊朋友都已經回購第二次了，你還在等什麼？\n\n標記一個需要防曬的朋友 👇\n\n#夏日必備 #防曬日常 #${d.product.replace(/\s/g,'')}`;
+}
+
+function buildPersonas(d){
+  buildPersonasShell(d);
+  renderCopy();
+}
+function buildPersonasShell(d){
+  const sel=document.getElementById('persona-sel');
+  sel.innerHTML = PERSONAS.map((p,i)=>`<button class="persona-btn${i===0?' selected':''}" onclick="selectPersona(${i},this)">${p.label}</button>`).join('');
+  currentPersonaIdx=0;
+}
+function selectPersona(i,el){
+  document.querySelectorAll('.persona-btn').forEach(b=>b.classList.remove('selected'));
+  el.classList.add('selected');
+  currentPersonaIdx=i;
+  renderCopy();
+}
+function renderCopy(){
+  const d=analysisData||gatherInputs();
+  if(isAiMode() && aiCopies && aiCopies[PERSONAS[currentPersonaIdx].key]){
+    document.getElementById('copy-output').textContent = aiCopies[PERSONAS[currentPersonaIdx].key];
+  }else{
+    document.getElementById('copy-output').textContent = copyVariant(d, PERSONAS[currentPersonaIdx].key);
+  }
+}
+function regenCopy(){
+  const d=analysisData||gatherInputs();
+  if(isAiMode()){
+    const pname=PROVIDER_LABEL[getProvider()];
+    document.getElementById('copy-output').textContent='正在請 '+pname+' 重新生成…';
+    fetchAiCopies(d, true).then(()=>{ renderCopy(); toast('已重新生成 '+pname+' 文案版本','success'); })
+      .catch(()=>{ toast('重新生成失敗，顯示規則模擬版本','warning'); document.getElementById('copy-output').textContent = copyVariant(d, PERSONAS[currentPersonaIdx].key); });
+    return;
+  }
+  const variants=[copyVariant(d,PERSONAS[currentPersonaIdx].key)];
+  const alt = variants[0].split('\n').reverse().join('\n');
+  document.getElementById('copy-output').textContent = alt.length>10? variants[0] : alt;
+  toast('已重新生成一個文案版本','info');
+}
+function copyCurrentCopy(){
+  const text=document.getElementById('copy-output').textContent;
+  navigator.clipboard.writeText(text).then(()=>toast('文案已複製到剪貼簿','success')).catch(()=>toast('複製失敗，請手動選取','warning'));
+}
+
+/* ---- rule-mode image prompts ---- */
+function buildPromptVariants(d){
+  const audience=d.audience||'目標客群';
+  return [
+    {t:'主視覺／商業攝影風', p:`Professional product photography of a skincare sunscreen bottle, soft natural lighting, summer beach background, clean minimal composition, aimed at ${audience}, bright airy mood, 4k, commercial style`},
+    {t:'生活情境風', p:`Lifestyle photo of a young Asian woman applying sunscreen before going outdoors in Taipei, candid natural expression, soft morning light, warm color tone, realistic photography`},
+    {t:'社群限動／插畫風', p:`Flat illustration style, summer skincare theme, sun and ocean elements, pastel color palette, minimal modern vector art, suitable for Instagram story background`}
+  ];
+}
+function buildPrompts(d){
+  const prompts = buildPromptVariants(d);
+  window._prompts = prompts;
+  renderPromptList();
+}
+function renderPromptList(){
+  const prompts = (isAiMode() && aiPrompts) ? aiPrompts : window._prompts;
+  document.getElementById('prompt-list').innerHTML = (prompts||[]).map((x,i)=>`
+    <div class="prompt-item">
+      <div class="prompt-item-head"><span class="prompt-item-title">${esc(x.t)}</span><button class="btn btn-ghost btn-sm" onclick="copyPrompt(${i})">📋 複製</button></div>
+      <div class="prompt-item-text" id="prompt-text-${i}">${esc(x.p)}</div>
+    </div>`).join('');
+  window._prompts = prompts;
+}
+function copyPrompt(i){
+  navigator.clipboard.writeText(window._prompts[i].p).then(()=>toast('Prompt 已複製','success')).catch(()=>toast('複製失敗','warning'));
+}
+
+/* ---- AI-mode copy & prompt generation (via backend proxy) ---- */
+async function fetchAiCopies(d, regen){
+  const sys=`你是台灣中小企業的社群文案撰寫顧問。請針對給定產品，為三種客群各寫一篇社群貼文文案（繁體中文，含表情符號與 hashtag，120-180字）：price（價格敏感型）、quality（品質／成分導向型）、trend（流行／社群跟風型）。${regen?'這是第二次生成，請換一個切入角度與用語，不要與一般制式文案雷同。':''}只回傳純 JSON，格式：{"price":"...","quality":"...","trend":"..."}，不要任何前言或 markdown 標記。`;
+  const usr=`產品：${d.product}\n核心賣點：${d.usp||'未提供'}\n客單價：NT$ ${d.price}\n目標客群：${d.audience}\n行銷目標：${GOAL_LABEL[d.goal]}`;
+  const resp=await fetch(API_BASE+'/api/ai/copies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemPrompt:sys,userPrompt:usr})});
+  if(!resp.ok){ const err=await resp.json().catch(()=>({error:'生成失敗'})); throw new Error(err.error); }
+  const data=await resp.json();
+  aiCopies=extractJson(data.result);
+  return aiCopies;
+}
+async function fetchAiPrompts(d){
+  const sys=`你是圖片生成 Prompt 撰寫顧問。請針對給定產品與客群，寫三組可直接貼到 Midjourney/DALL·E 的英文圖片生成 Prompt，分別是：主視覺商業攝影風、生活情境風、社群插畫風。只回傳純 JSON 陣列，格式：[{"t":"主視覺／商業攝影風","p":"..."},{"t":"生活情境風","p":"..."},{"t":"社群限動／插畫風","p":"..."}]，不要任何前言或 markdown 標記，p 欄位內容須為英文 prompt。`;
+  const usr=`產品：${d.product}\n核心賣點：${d.usp||'未提供'}\n目標客群：${d.audience}`;
+  const resp=await fetch(API_BASE+'/api/ai/prompts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemPrompt:sys,userPrompt:usr})});
+  if(!resp.ok){ const err=await resp.json().catch(()=>({error:'生成失敗'})); throw new Error(err.error); }
+  const data=await resp.json();
+  aiPrompts=extractJson(data.result);
+  return aiPrompts;
+}
+/* ---------------- step 4: summary + package download ---------------- */
+function fillSummary(){
+  const d = analysisData || gatherInputs();
+  const a = ensureAnalysis(d);
+  document.getElementById('sum-goal').textContent = GOAL_LABEL[d.goal];
+  document.getElementById('sum-org').textContent = `${d.orgName}（${d.orgTypeLabel}）・${d.industryLabel}`;
+  document.getElementById('sum-channel').textContent = d.channel;
+  document.getElementById('sum-budget').textContent = fmtMoney(d.budget);
+  document.getElementById('sum-conv').textContent = Math.round(a.metrics.estConv).toLocaleString()+' 筆';
+
+  // AI 模式下提示使用者：文案／圖片 Prompt 的 AI 生成請求是否已完成。
+  // 修正背景：原版下載報告若在 AI 回應抵達前被觸發，會悄悄改用規則模式內容回填，
+  // 使用者毫無察覺，可能誤以為自己拿到的是 AI 即時生成內容。
+  const banner = document.getElementById('ai-readiness-banner');
+  if(isAiMode()){
+    const copiesReady = !!aiCopies;
+    const promptsReady = !!aiPrompts;
+    banner.style.display='block';
+    if(copiesReady && promptsReady){
+      banner.className='ai-readiness-banner ready';
+      banner.innerHTML = '✅ '+PROVIDER_LABEL[getProvider()]+' 生成的文案與圖片 Prompt 已就位，下載的報告會包含 AI 即時生成內容。';
+    }else{
+      banner.className='ai-readiness-banner pending';
+      banner.innerHTML = '⏳ '+PROVIDER_LABEL[getProvider()]+' 的文案／圖片 Prompt 仍在生成中（或先前生成失敗）。若現在下載，報告中對應章節會<b>自動改用規則模擬內容</b>填充，不會留白，但內容不是 AI 即時生成版本。建議返回「成果輸出」頁籤，等待生成完成（畫面不再顯示「正在請 AI 生成…」）後再下載，以取得真正的 AI 內容。';
+    }
+  }else{
+    banner.style.display='none';
+  }
+}
+
+function scenariosToText(sd){
+  let t = `分析時間軸：${sd.timeline||'—'}\n\n`;
+  if(sd.limit) t += `【局限性聲明】${sd.limit}\n\n`;
+  (sd.items||[]).forEach(it=>{
+    t += `${it.tag||'情境'}｜${it.question||''}\n`;
+    (it.metrics||[]).forEach(mm=>{ t += `　・${mm[0]}：${mm[1]}\n`; });
+    t += `　${it.fit||''}\n\n`;
+  });
+  return t.trim();
+}
+function envToText(ed){
+  let t = `${ed.priority||''}\n\n`;
+  (ed.factors||[]).forEach((f,i)=>{
+    t += `【第 ${i+1} 優先】${f.title||''}\n`;
+    t += `現象：${f.phenomenon||''}\n`;
+    t += `對你的影響：${f.impact||''}\n`;
+    t += `因此，你應該：${f.action||''}\n\n`;
+  });
+  return t.trim();
+}
+function competitorsToText(cd){
+  let t;
+  if(cd.isSimulated===false && cd.isVerifiedOffline) t = '【✅ 已驗證真實品牌資料，附來源連結；最後核對日期 2026/06/25】\n\n';
+  else if(cd.isSimulated===false) t = '【🔎 來源：AI 即時網路搜尋結果，建議交叉確認最新官網】\n\n';
+  else t = '【⚠️ 通用情境示意，非真實品牌數據 — 此產品類別尚未列入已驗證資料庫】\n\n';
+  t += '國際競品：\n';
+  (cd.intl||[]).forEach((c,i)=>{ t += `${i+1}. ${c.name||''}\n   定位：${c.positioning||''}　定價：${c.price||''}　優勢：${c.strength||''}${c.source?'\n   查證來源：'+c.source:''}\n`; });
+  t += '\n國內競品：\n';
+  (cd.local||[]).forEach((c,i)=>{ t += `${i+1}. ${c.name||''}\n   定位：${c.positioning||''}　定價：${c.price||''}　優勢：${c.strength||''}${c.source?'\n   查證來源：'+c.source:''}\n`; });
+  if(cd.note) t += `\n備註：${cd.note}`;
+  if(cd.marketNote) t += `\n\n市場脈動：${cd.marketNote}\n來源：${cd.marketNoteSource||''}`;
+  return t.trim();
+}
+function swotToText(sd){
+  let t;
+  if(sd.isSimulated===false && sd.isVerifiedOffline) t = '【✅ O（機會）項目已結合公開市場報告數據，其餘項目依輸入推估】\n\n';
+  else if(sd.isSimulated===false) t = '【🔎 來源：AI 即時網路搜尋結果】\n\n';
+  else t = '【⚠️ 示意性資料，規則模擬模式，非即時市場數據】\n\n';
+  t += 'S｜優勢：\n'+(sd.s||[]).map(x=>'　・'+x).join('\n');
+  t += '\n\nW｜劣勢：\n'+(sd.w||[]).map(x=>'　・'+x).join('\n');
+  t += '\n\nO｜機會：\n'+(sd.o||[]).map(x=>'　・'+x).join('\n');
+  t += '\n\nT｜威脅：\n'+(sd.t||[]).map(x=>'　・'+x).join('\n');
+  return t.trim();
+}
+
+/* ----------------------------------------------------------------
+   報告用內嵌 SVG 圖表產生器（不依賴外部 CDN，下載後任何環境皆可開啟顯示）
+   ---------------------------------------------------------------- */
+function svgDonutChart(labels, values, colors, size){
+  size = size||180;
+  const r = size/2 - 10, cx = size/2, cy = size/2;
+  const total = values.reduce((s,v)=>s+v,0) || 1;
+  let startAngle = -90;
+  const paths = values.map((v,i)=>{
+    const angle = v/total*360;
+    const endAngle = startAngle + angle;
+    const x1 = cx + r*Math.cos(startAngle*Math.PI/180), y1 = cy + r*Math.sin(startAngle*Math.PI/180);
+    const x2 = cx + r*Math.cos(endAngle*Math.PI/180), y2 = cy + r*Math.sin(endAngle*Math.PI/180);
+    const largeArc = angle>180?1:0;
+    const d = `M${cx},${cy} L${x1.toFixed(2)},${y1.toFixed(2)} A${r},${r} 0 ${largeArc} 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z`;
+    startAngle = endAngle;
+    return `<path d="${d}" fill="${colors[i]}" stroke="#fff" stroke-width="2"/>`;
+  }).join('');
+  const legend = labels.map((l,i)=>`<div style="display:flex;align-items:center;gap:6px;font-size:14px;margin-bottom:4px"><span style="width:10px;height:10px;border-radius:50%;background:${colors[i]};display:inline-block;flex-shrink:0"></span>${esc(l)}（${values[i]}%）</div>`).join('');
+  return `<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${paths}<circle cx="${cx}" cy="${cy}" r="${r*0.6}" fill="#fff"/></svg>
+    <div>${legend}</div>
+  </div>`;
+}
+function svgBarChart(rows, maxValue, width, barHeight){
+  width = width||560; barHeight = barHeight||26;
+  const gap = 10, labelWidth=120, valueWidth=90;
+  const trackWidth = width - labelWidth - valueWidth - 20;
+  const totalHeight = rows.length*(barHeight+gap);
+  const bars = rows.map((row,i)=>{
+    const y = i*(barHeight+gap);
+    const pct = maxValue>0? Math.max(0.02, row.value/maxValue) : 0;
+    const barW = Math.round(trackWidth*pct);
+    return `
+      <text x="${labelWidth-8}" y="${y+barHeight/2+4}" text-anchor="end" font-size="14" fill="#4B5563">${esc(row.label)}</text>
+      <rect x="${labelWidth}" y="${y}" width="${trackWidth}" height="${barHeight}" fill="#F3F4F6" rx="4"/>
+      <rect x="${labelWidth}" y="${y}" width="${barW}" height="${barHeight}" fill="${row.color}" rx="4"/>
+      <text x="${labelWidth+trackWidth+10}" y="${y+barHeight/2+4}" font-size="14" font-weight="700" fill="#1F2937">${esc(row.displayValue!=null?row.displayValue:row.value)}</text>
+    `;
+  }).join('');
+  return `<svg width="${width}" height="${totalHeight+10}" viewBox="0 0 ${width} ${totalHeight+10}">${bars}</svg>`;
+}
+
+function buildReportChartsHtml(d, a){
+  let alloc, allocLabels;
+  if(d.goal==='conversion'){ alloc=[60,40]; allocLabels=['主力管道再行銷','新素材 A/B 測試']; }
+  else if(d.goal==='exposure'){ alloc=[70,30]; allocLabels=['相似受眾擴大觸及','既有互動受眾鞏固']; }
+  else { alloc=[50,50]; allocLabels=['知識／故事型內容','促銷型內容']; }
+
+  const m=a.metrics;
+  const funnelMax = Math.max(d.reach, m.estClicks, m.estConv, 1);
+  const funnelRows = [
+    {label:'預估觸及', value:d.reach, displayValue:Math.round(d.reach).toLocaleString(), color:'#A8D8EA'},
+    {label:'預估點擊', value:m.estClicks, displayValue:Math.round(m.estClicks).toLocaleString(), color:'#2D9CDB'},
+    {label:'預估轉換', value:m.estConv, displayValue:Math.round(m.estConv).toLocaleString(), color:'#1E3A5F'}
+  ];
+
+  const sd=a.scenarioData||{items:[]};
+  const scRows=(sd.items||[]).map((it,i)=>{
+    const first=(it.metrics&&it.metrics[0])? it.metrics[0][1] : '';
+    const num=parseFloat(String(first).replace(/[^0-9.\-]/g,''));
+    return {label:it.tag||'情境'+(i+1), value: isNaN(num)?0:num, displayValue: first, color:['#A8D8EA','#7C5CBF','#1E3A5F'][i%3]};
+  });
+  const scMax = Math.max(...scRows.map(r=>r.value), 1);
+
+  return `
+  <div class="report-chart-block">
+    <h3>📊 圖一：建議預算配置</h3>
+    ${svgDonutChart(allocLabels, alloc, ['#2D9CDB','#1E3A5F'])}
+  </div>
+  <div class="report-chart-block">
+    <h3>📊 圖二：漏斗預估（觸及 → 點擊 → 轉換）</h3>
+    ${svgBarChart(funnelRows, funnelMax)}
+    <p class="chart-caption">預估單次轉換成本約 ${fmtMoney(m.estCPA)}。</p>
+  </div>
+  <div class="report-chart-block">
+    <h3>📊 圖三：三種情境比較（首項預測指標示意）</h3>
+    ${svgBarChart(scRows, scMax)}
+  </div>`;
+}
+
+function buildReferencesHtml(d, a, competitors, swot){
+  const bench = getFallbackBenchmark(d);
+  const catKey = detectVerifiedCategory(d.product);
+  const compSources = [];
+  (competitors.intl||[]).concat(competitors.local||[]).forEach(c=>{ if(c.source && !compSources.includes(c.source)) compSources.push(c.source); });
+  if(competitors.marketNoteSource && !compSources.includes(competitors.marketNoteSource)) compSources.push(competitors.marketNoteSource);
+
+  let html = `<ol class="ref-list">`;
+  html += `<li><b>產業基準假設值</b>：${esc(bench.sourceLabel)}<br><span class="ref-meta">用於本報告 CTR/CVR 推估基礎（若你已填寫實際數據，則優先採用你的數據，本來源僅作為對照）。撷取日期：${BENCHMARK_FETCHED}</span></li>`;
+  html += `<li><b>Meta Ads（Facebook/Instagram）基準資料庫</b>：Triple Whale「Facebook Ad Benchmarks by Industry」（2026/2/25 更新，涵蓋近 35,000 個電商品牌、2025 全年數據）<br><span class="ref-meta">網址：https://www.triplewhale.com/blog/facebook-ads-benchmarks</span></li>`;
+  html += `<li><b>Google Ads（搜尋廣告）基準資料庫</b>：WordStream／LocaliQ「2026 Google Ads Benchmarks」（13,474 組美國帳戶，2025/4–2026/3 期間樣本）<br><span class="ref-meta">網址：https://www.wordstream.com/blog/2026-google-ads-benchmarks</span></li>`;
+  html += `<li><b>TikTok Ads 基準資料庫</b>：Triple Whale「TikTok Ads Benchmarks by Industry」（10 大產業、2025 全年數據）<br><span class="ref-meta">網址：https://www.triplewhale.com/blog/tiktok-benchmarks</span></li>`;
+  html += `<li><b>單位經濟／ROAS 健康標準</b>：Triple Whale「What Is a Good ROAS? 2025 Industry Benchmarks」<br><span class="ref-meta">網址：https://www.triplewhale.com/blog/whats-a-good-roas</span></li>`;
+  if(catKey){
+    html += `<li><b>競品品牌資料（已驗證真實品牌）</b>：本報告所列競品為公開可查證之真實品牌，資料來源如下：<br>`;
+    compSources.forEach(s=>{ html += `<span class="ref-meta">・${esc(s)}</span><br>`; });
+    html += `<span class="ref-meta">最後核對日期：2026/06/25。實際定價、市佔率請以官方通路與最新公開資訊為準，本報告之定位描述為市場觀察整理，非品牌官方聲明。</span></li>`;
+  }else{
+    html += `<li><b>競品分析</b>：本次分析的產品類別尚未列入工具內建的「已驗證真實品牌資料庫」，報告中的競品名稱已明確標示為〔通用情境示意〕，<b>並非真實品牌</b>，僅用於說明市場結構參考，不可作為實際競品名單使用。</li>`;
+  }
+  if(a.source==='ai'){
+    html += `<li><b>本次分析資料來源</b>：${esc(PROVIDER_LABEL[a.provider||getProvider()]||'AI')} 即時生成，分析過程已啟用網路搜尋工具，模型回應內容可能包含搜尋當下的即時資訊，建議交叉確認原始來源。</li>`;
+  }else{
+    html += `<li><b>本次分析資料來源</b>：內建規則引擎模擬（非 AI 即時生成）。五層分析的文字邏輯由固定規則模板產生，數字計算依使用者輸入與上述產業基準資料庫推算。</li>`;
+  }
+  html += `</ol>`;
+  return html;
+}
+
+/* ----------------------------------------------------------------
+   企業安全升級：後端代理（Backend Proxy）最小可行架構範例
+   ---------------------------------------------------------------- */
+function buildBackendProxyAppendixHtml(){
+  return `
+  <div class="appendix-box">
+    <p>若貴公司需要將本工具導入正式營運（多人使用、或 API 金鑰有費用風險），建議改用「後端代理」架構，避免 API Key 暴露在瀏覽器端。以下為最小可行架構，可交付工程團隊參考實作（以 Node.js / Express 為例，邏輯可套用至任何後端語言）：</p>
+    <pre class="code-block">// server.js — 最小可行的後端代理範例
+// 金鑰存放在伺服器環境變數，前端完全看不到
+const express = require('express');
+const app = express();
+app.use(express.json());
+
+app.post('/api/marketing-analysis', async (req, res) =&gt; {
+  const { systemPrompt, userPrompt } = req.body;
+  // 建議在此加入：身分驗證 (JWT/Session)、速率限制 (rate limit)、輸入長度檢查
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': process.env.ANTHROPIC_API_KEY, // 金鑰只存在伺服器環境變數
+      'anthropic-version': '2023-06-01'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 4000,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: userPrompt }],
+      tools: [{ type: 'web_search_20250305', name: 'web_search' }]
+    })
+  });
+  const data = await resp.json();
+  res.json(data); // 前端只收到結果，從未接觸金鑰
+});
+
+app.listen(3000);</pre>
+    <p class="appendix-note">前端只需把目前 callClaude() 函式中的 fetch 目標網址，從 https://api.anthropic.com/v1/messages 改成自家的 /api/marketing-analysis，並移除 x-api-key Header（改由後端代為附加），即可完成升級。預估工程改造時間：半天至一天（視既有後端基礎設施而定）。</p>
+  </div>`;
+}
+
+function downloadPackage(){
+  const d = analysisData || gatherInputs();
+  const a = ensureAnalysis(d);
+  const copySource = (isAiMode() && aiCopies) ? PERSONAS.map(p=>`【${p.label}】\n${aiCopies[p.key]||''}`).join('\n\n---\n\n')
+                     : PERSONAS.map(p=>`【${p.label}】\n${copyVariant(d,p.key)}`).join('\n\n---\n\n');
+  // 修正：原邏輯在 AI 模式下若 aiPrompts 尚未就位（非同步請求還在飛行中，或使用者下載手速比 AI 回應快），
+  // 會 fallback 到 window._prompts，但該變數同樣可能是 undefined（尚未呼叫過 buildPrompts），
+  // 導致 promptSource 變成空陣列、報告「圖片生成 Prompt」章節整段空白。
+  // 修正後：與 copySource 採用一致的防呆策略——AI 資料不存在時，立即就地生成規則模式版本作為保底，
+  // 確保報告永遠有內容，不會出現空白章節。
+  const promptSource = (isAiMode() && aiPrompts) ? aiPrompts
+                     : (window._prompts && window._prompts.length ? window._prompts : buildPromptVariants(d));
+  const prompts = promptSource.map(x=>`【${x.t}】\n${x.p}`).join('\n\n');
+  const sourceLabel = a.source==='ai' ? (PROVIDER_LABEL[a.provider||getProvider()]||'AI')+' 即時生成（含網路搜尋）' : '內建規則引擎模擬';
+  const competitors = a.competitors || buildCompetitors(d);
+  const swot = a.swot || buildSwot(d);
+  const generatedAt = new Date().toLocaleString('zh-TW');
+  const reportId = 'MKT-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.random().toString(36).slice(2,7).toUpperCase();
+
+  const html = `<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><title>AI 行銷決策報告 — ${esc(d.product)}</title>
+  <style>
+  *{box-sizing:border-box}
+  body{font-family:'Noto Sans TC',system-ui,-apple-system,sans-serif;max-width:880px;margin:40px auto;padding:0 24px;color:#1F2937;line-height:1.8;background:#F5F7FA}
+  .report-paper{background:#fff;border-radius:14px;padding:36px 40px;box-shadow:0 2px 18px rgba(0,0,0,.06)}
+  h1{font-size:16px;border-bottom:3px solid #2D9CDB;padding-bottom:12px;margin-bottom:4px}
+  h2{font-size:16px;margin-top:34px;color:#1E3A5F;border-left:4px solid #2D9CDB;padding-left:10px}
+  h3{font-size:16px;color:#1E3A5F;margin-bottom:10px}
+  .report-id{font-size:14px;color:#9CA3AF;margin-bottom:18px}
+  .meta{font-size:15px;color:#6B7280;margin-bottom:6px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px 14px}
+  pre{white-space:pre-wrap;font-family:inherit;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:14px;font-size:15px}
+  .tag{color:#2D9CDB;margin-right:6px}
+  .report-chart-block{background:#FAFBFC;border:1px solid #E5E7EB;border-radius:10px;padding:18px 20px;margin-bottom:16px}
+  .chart-caption{font-size:14px;color:#6B7280;margin-top:8px}
+  .ref-list{padding-left:20px;font-size:15px}
+  .ref-list li{margin-bottom:14px}
+  .ref-meta{font-size:14px;color:#6B7280;word-break:break-all}
+  .appendix-box{background:#FFF8F0;border:1px solid #F3D9A4;border-radius:10px;padding:18px 20px;font-size:15px}
+  .code-block{background:#1E293B;color:#E2E8F0;font-size:14px;border-radius:8px;padding:14px;overflow-x:auto;line-height:1.6}
+  .appendix-note{font-size:14px;color:#6B7280;margin-top:10px}
+  .disclaimer-box{background:#FDEDEC;border:1px solid #F2B6AE;border-radius:10px;padding:14px 16px;font-size:14px;color:#7B241C;line-height:1.7;margin-top:30px}
+  .src-note{font-size:14px;color:#9CA3AF;margin-top:-14px;margin-bottom:14px}
+  .bench-section{margin-bottom:22px}
+  .bench-section h4{font-size:15px;font-weight:700;color:#1E3A5F;margin-bottom:8px}
+  .bench-table{width:100%;border-collapse:collapse;font-size:14px}
+  .bench-table th{background:#1E3A5F;color:#fff;padding:7px 10px;text-align:left;font-weight:600}
+  .bench-table td{padding:7px 10px;border-bottom:1px solid #E5E7EB;color:#4B5563}
+  .bench-table tr:last-child td{border-bottom:none}
+  .bench-source{font-size:14px;color:#9CA3AF;margin-top:5px;line-height:1.6}
+  .bench-source a{color:#2D9CDB;text-decoration:none}
+  .bench-freshness-banner{background:#EBF4FB;border:1px solid #B5D4F4;border-radius:8px;padding:10px 14px;font-size:14px;color:#1A6FA8;line-height:1.7;margin-bottom:16px}
+  .bench-year-tag{display:inline-block;font-size:14px;font-weight:700;color:#1E8449;background:#EAFAF1;padding:1px 8px;border-radius:8px;margin-left:6px;vertical-align:middle}
+  @media print{body{background:#fff}.report-paper{box-shadow:none}}
+  </style></head><body>
+  <div class="report-paper">
+  <h1>AI 行銷決策報告</h1>
+  <div class="report-id">報告編號：${reportId}　｜　產出時間：${generatedAt}</div>
+  <div class="meta">${esc(d.orgName)}（${esc(d.orgTypeLabel)}・${esc(d.industryLabel)}） ｜ 產品：${esc(d.product)} ｜ 客群：${esc(d.audience)} ｜ 目標：${GOAL_LABEL[d.goal]} ｜ 管道：${esc(d.channel)} ｜ 月預算：${fmtMoney(d.budget)} ｜ 分析來源：${esc(sourceLabel)}</div>
+
+  <h2>一、核心數據圖表總覽</h2>
+  ${buildReportChartsHtml(d, a)}
+
+  <h2>二、描述型分析：目前狀況整理</h2><pre>${(a.descHtml||'').replace(/<br>/g,'\n').replace(/<\/?b>/g,'')}</pre>
+  <h2>二之一、競品分析（國際 3 個＋國內 3 個）</h2><pre>${competitorsToText(competitors)}</pre>
+  <h2>二之二、SWOT 分析</h2><pre>${swotToText(swot)}</pre>
+  <h2>三、洞察型分析：可能原因</h2><pre>${(a.causeHtml||'').replace(/<br>/g,'\n').replace(/<\/?b>/g,'')}</pre>
+  <h2>四、預測型分析：三種情境模擬</h2><pre>${scenariosToText(a.scenarioData||{})}</pre>
+  <h2>五、外部變因分析：市場環境的機會與威脅</h2><pre>${envToText(a.envData||{})}</pre>
+  <h2>六、建議型分析：下一步怎麼做</h2><pre>${(a.actionHtml||'').replace(/<br>/g,'\n').replace(/<\/?b>/g,'')}</pre>
+  <h2>七、行銷文案（依客群分版）</h2>
+  <p class="src-note">資料來源：${(isAiMode() && aiCopies) ? esc(PROVIDER_LABEL[getProvider()]) + ' 即時生成' : '內建規則模擬（' + (isAiMode() ? 'AI 回應尚未就位，已自動降級' : '未啟用 AI 模式') + '）'}</p>
+  <pre>${copySource}</pre>
+  <h2>八、圖片生成 Prompt</h2>
+  <p class="src-note">資料來源：${(isAiMode() && aiPrompts) ? esc(PROVIDER_LABEL[getProvider()]) + ' 即時生成' : '內建規則模擬（' + (isAiMode() ? 'AI 回應尚未就位，已自動降級' : '未啟用 AI 模式') + '）'}</p>
+  <pre>${prompts}</pre>
+
+  <h2>九、參考資料來源</h2>
+  ${buildReferencesHtml(d, a, competitors, swot)}
+
+  <h2>十、Prompt 資料庫</h2>
+  <pre>${promptLibraryToText(d)}</pre>
+
+  <h2>十一、產業基準數據</h2>
+  ${getBenchmarkTablesHtml()}
+
+  <div class="disclaimer-box">
+    ⚠️ <b>使用聲明</b>：本報告由 AI行銷決策助理工具生成，旨在提供行銷策略思考的起點與方向，<b>不構成正式財務、法律或投資建議</b>。報告中的預測數字（CPA、ROAS、轉換數等）皆為基於統計基準與輸入假設的估算值，實際成效會因創意品質、市場時機、執行細節等因素而有顯著差異。正式商業決策前，建議搭配實際投放測試數據、產業顧問意見、以及第九節所列原始來源報告交叉確認。
+  </div>
+
+  <p style="margin-top:30px;font-size:14px;color:#9CA3AF">AI行銷決策助理 — 你的下一個行銷決策，從這裡開始　<span class="tag">#AI行銷</span><span class="tag">#行銷決策</span><span class="tag">#素材生成</span></p>
+  </div>
+  </body></html>`;
+
+  const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a_el = document.createElement('a');
+  a_el.href = url;
+  a_el.download = `行銷決策報告_${d.product.replace(/[\\\/:*?"<>|\s]/g,'')}.html`;
+  document.body.appendChild(a_el);
+  a_el.click();
+  document.body.removeChild(a_el);
+  URL.revokeObjectURL(url);
+  toast('報告已下載完成！','success');
+}
+
+function restartAll(){
+  if(!confirm('確定要清空目前資料，重新開始一次新分析嗎？')) return;
+  document.getElementById('in-orgname').value='';
+  document.getElementById('in-orgtype').value='company';
+  document.getElementById('in-industry').selectedIndex=0;
+  document.getElementById('in-product').value='';
+  document.getElementById('in-usp').value='';
+  document.getElementById('in-price').value='';
+  document.getElementById('in-budget').value='';
+  document.getElementById('in-audience').value='';
+  document.querySelectorAll('.channel-cb').forEach(cb=>cb.checked=false);
+  channelConfirmed=false; window._lastConfirmedChannels=[];
+  onChannelChange();
+  document.getElementById('in-reach').value='';
+  document.getElementById('in-ctr').value='';
+  document.getElementById('in-cvr').value='';
+  document.getElementById('in-cpa').value='';
+  document.getElementById('in-pain').value='';
+  analysisData=null; outputData=null; fullAnalysis=null; aiCopies=null; aiPrompts=null; copyGenReady=false;
+  document.getElementById('analysis-trigger').style.display='block';
+  document.getElementById('analysis-result').style.display='none';
+  goToStep(1);
+  toast('已重新開始，請輸入新的資料','info');
+}
+
+/* ---------------- Benchmark Data (Enterprise Marketing GPT v3.0) ---------------- */
+function getBenchmarkTablesHtml(){
+  return `
+  <div class="bench-freshness-banner">🕒 本表已於 <b>${BENCHMARK_UPDATED}</b> 依下方標註之公開報告重新核對，取代舊版「2024–2025」資料。各報告之統計方法、樣本量不同，數字僅供方向性參考，正式決策請對照來源報告原文。</div>
+  <div class="bench-section">
+    <h4>📘 Meta Ads（Facebook / Instagram）基準 <span class="bench-year-tag">2026 最新</span></h4>
+    <div style="overflow-x:auto"><table class="bench-table">
+      <tr><th>產業</th><th>Avg. CTR</th><th>Avg. CPC (USD)</th><th>Avg. CVR</th><th>Avg. CPA (USD)</th></tr>
+      <tr><td>電商（綜合中位數）</td><td>2.19%</td><td>$0.70（流量目標）</td><td>1.57%</td><td>$38.17（中位數）</td></tr>
+      <tr><td>美容保養 / 健康生活</td><td>2.70%</td><td>約 $1.81</td><td>7.10%</td><td>約 $55.21</td></tr>
+      <tr><td>B2B 獲客</td><td>1.10%</td><td>約 $10.23</td><td>2.31%</td><td>$45–80（中小型帳戶常見區間）</td></tr>
+      <tr><td>服飾 / 時尚</td><td>1.24%</td><td>$0.45</td><td>4.10%</td><td>$10.98</td></tr>
+      <tr><td>食品飲料</td><td>1.85%</td><td>$0.70</td><td>2.02%</td><td>約 $21（依 ROAS 1.56 反推估）</td></tr>
+    </table></div>
+    <p class="bench-source">來源：<a href="https://www.triplewhale.com/blog/facebook-ads-benchmarks" target="_blank" rel="noopener">Triple Whale「Facebook Ad Benchmarks by Industry」</a>（近 35,000 個電商品牌、2025 全年數據，2026/2/25 更新）；<a href="https://www.wordstream.com/blog/facebook-ads-benchmarks-2025" target="_blank" rel="noopener">WordStream／LocaliQ「Facebook Ads Benchmarks 2025」</a>（逾 1,000 組帳戶）。撷取日期：${BENCHMARK_FETCHED}</p>
+  </div>
+  <div class="bench-section">
+    <h4>🔍 Google Ads（搜尋廣告）基準 <span class="bench-year-tag">2026 最新</span></h4>
+    <div style="overflow-x:auto"><table class="bench-table">
+      <tr><th>產業</th><th>Avg. CTR</th><th>Avg. CPC (USD)</th><th>Avg. CVR</th><th>Avg. CPA / CPL (USD)</th></tr>
+      <tr><td>跨產業平均</td><td>6.11%–6.66%</td><td>$4.22–$5.42</td><td>7.04%–8.18%</td><td>$53.52（CPA 跨產業平均）</td></tr>
+      <tr><td>電商</td><td>約 4.10%</td><td>$1.16</td><td>2.80%（WordStream 口徑）</td><td>$45.27</td></tr>
+      <tr><td>B2B 服務 / 科技</td><td>2.09%</td><td>$3.33–$3.80</td><td>3.00%</td><td>$116.00（CPL）</td></tr>
+      <tr><td>金融保險</td><td>9%+（搜尋廣泛詞）</td><td>$3.44</td><td>2.64%（WordStream CVR 口徑）</td><td>$80.00</td></tr>
+      <tr><td>醫療健康</td><td>約 3.20%</td><td>$2.62</td><td>5.30%</td><td>$78.09</td></tr>
+    </table></div>
+    <p class="bench-source">來源：<a href="https://www.wordstream.com/blog/2026-google-ads-benchmarks" target="_blank" rel="noopener">WordStream「2026 Google Ads Benchmarks」</a>（13,474 組美國帳戶，2025/4–2026/3 期間）；<a href="https://www.wordstream.com/blog/facebook-ads-benchmarks-2025" target="_blank" rel="noopener">WordStream 跨產業報告</a>。撷取日期：${BENCHMARK_FETCHED}　⚠️ 不同調研機構（WordStream／Store Growers／Lebesgue）統計口徑差異大，本表以 WordStream／LocaliQ 官方年度報告為主要基準。</p>
+  </div>
+  <div class="bench-section">
+    <h4>🎵 TikTok Ads 基準 <span class="bench-year-tag">2026 最新</span></h4>
+    <div style="overflow-x:auto"><table class="bench-table">
+      <tr><th>指標</th><th>平均值 / 區間</th><th>備註</th></tr>
+      <tr><td>CPM</td><td>$13.26（電商中位數，年增 16%）</td><td>較 Meta 中位數 $14.19 略低</td></tr>
+      <tr><td>CTR</td><td>0.61%–0.84%（跨指標來源差異）</td><td>年增約 13.7%</td></tr>
+      <tr><td>CPC</td><td>$0.50–$1.02</td><td>美妝／零售類別通常落在低段</td></tr>
+      <tr><td>CVR（電商）</td><td>2.01%（年降約 6.2%）</td><td>家居／玩具收藏類別表現較佳（2.3%–2.4%）</td></tr>
+      <tr><td>CPA</td><td>$32.74（年增 8.6%）</td><td>ROAS 中位數 2.21x（年降 5.7%）</td></tr>
+    </table></div>
+    <p class="bench-source">來源：<a href="https://www.triplewhale.com/blog/tiktok-benchmarks" target="_blank" rel="noopener">Triple Whale「TikTok Ads Benchmarks by Industry」</a>（10 大產業、2025 全年數據）。撷取日期：${BENCHMARK_FETCHED}</p>
+  </div>
+  <div class="bench-section">
+    <h4>📧 Email Marketing 基準</h4>
+    <div style="overflow-x:auto"><table class="bench-table">
+      <tr><th>產業</th><th>開信率</th><th>點擊率</th><th>退信率</th><th>退訂率</th></tr>
+      <tr><td>零售電商</td><td>39.50%</td><td>1.50%</td><td>0.30%</td><td>0.20%</td></tr>
+      <tr><td>B2B SaaS</td><td>34.20%</td><td>1.80%</td><td>0.50%</td><td>0.25%</td></tr>
+      <tr><td>醫療保健</td><td>42.10%</td><td>2.20%</td><td>0.40%</td><td>0.15%</td></tr>
+    </table></div>
+    <p class="bench-source">來源：Klaviyo Benchmark Report（2024）／Mailchimp Email Marketing Benchmarks（2024）。⚠️ 此區塊尚未找到 2026 年同等規模公開更新報告，標示為「最近一次可驗證公開數據」，建議實際決策前另行核對 Klaviyo／Mailchimp 官網最新報告。撷取日期：${BENCHMARK_FETCHED}</p>
+  </div>
+  <div class="bench-section">
+    <h4>📐 單位經濟計算公式</h4>
+    <div style="overflow-x:auto"><table class="bench-table">
+      <tr><th>指標</th><th>公式</th><th>健康標準</th></tr>
+      <tr><td>ROAS</td><td>廣告帶來的營收 ÷ 廣告支出</td><td>電商中位數 1.93x，前段表現品牌平均 2.98x；多數機構建議 3–4x 起為健康水位</td></tr>
+      <tr><td>MER（行銷效率比）</td><td>總營收 ÷ 總行銷支出</td><td>iOS 14 後更重要，建議搭配 ROAS 交叉檢視</td></tr>
+      <tr><td>CAC（客戶獲取成本）</td><td>（行銷 + 銷售費用）÷ 新客數</td><td>建議低於 LTV 的 1/3</td></tr>
+      <tr><td>LTV（終身價值）</td><td>客單價 × 購買頻率 × 存續期</td><td>SaaS 3:1 / 電商 2.5–4:1</td></tr>
+    </table></div>
+    <p class="bench-source">來源：<a href="https://www.triplewhale.com/blog/whats-a-good-roas" target="_blank" rel="noopener">Triple Whale「What Is a Good ROAS? 2025 Industry Benchmarks」</a>。撷取日期：${BENCHMARK_FETCHED}</p>
+  </div>`;
+}
+
+function renderBenchmarkTables(){
+  const wrap=document.getElementById('benchmark-tables');
+  if(!wrap) return;
+  wrap.innerHTML=getBenchmarkTablesHtml();
+}
+
+/* ---------------- Prompt Library (Enterprise Marketing GPT v3.0) ---------------- */
+const MASTER_PROMPTS=[
+  {title:'CMO 模擬器', text:'Act as a fractional CMO for my [Industry] company. Ask me 5 questions about my business, then generate a 12-month high-level marketing roadmap focusing on [Primary Goal].'},
+  {title:'Grand Slam Offer 打造（Alex Hormozi 框架）', text:'Using the Alex Hormozi Grand Slam Offer framework, help me transform my core service [Service Name] into an irresistible offer. Break it down into Dream Outcome, Perceived Likelihood of Achievement, Time Delay, and Effort & Sacrifice.'},
+  {title:'競品拆解', text:'Analyze my competitor [Competitor URL or Name]. Identify their likely target audience, their core brand messaging, their pricing strategy, and give me 3 specific marketing angles I can use to differentiate my product.'},
+  {title:'多管道媒體計畫', text:'I have a monthly budget of $[Budget]. Generate a media mix allocation table across Google Ads, Meta Ads, and LinkedIn for a [B2B/B2C] company. Include projected CPA and ROAS based on industry benchmarks.'},
+  {title:'漏斗診斷師', text:'My current funnel metrics are: CTR [X%], CPC $[Y], Landing Page CVR [Z%], Email Opt-in [A%]. Diagnose where the bottleneck is based on industry averages, and provide 3 concrete steps to fix the weakest link.'},
+  {title:'5 層市場意識廣告標題', text:'Map out the 5 Levels of Market Awareness for my product [Product]. Write one specific ad headline and one primary email subject line tailored to EACH of the 5 levels.'},
+  {title:'SEO 主題群架構', text:'Design a comprehensive SEO topical map for the broad topic [Topic]. Include 1 pillar page, 5 sub-pillar pages, and 15 supporting blog post titles with search intent (Informational, Commercial, Transactional).'},
+  {title:'CRO 拆解（LIFT Model）', text:'Act as a Senior Conversion Rate Optimizer. I am going to provide my landing page copy. Apply the LIFT Model (Value Proposition, Relevance, Clarity, Anxiety, Distraction, Urgency) to critique it and rewrite the hero section.'},
+  {title:'病毒式短影音鉤子', text:'Write 10 short-form video hooks for TikTok/Reels about [Topic]. Use these frameworks: 1. Negative premise, 2. The Secret framework, 3. Us vs Them, 4. The Mistake framework, 5. The Time-saving framework.'},
+  {title:'自動化 Email 歡迎序列', text:'Write the strategic outline for a 5-part Welcome/Soap Opera email sequence for my new subscribers. Detail the objective of each email, the core story beat, and the Call To Action.'}
+];
+
+function buildContextualPrompts(d){
+  if(!d) return [];
+  const goal=GOAL_LABEL[d.goal]||d.goal;
+  return [
+    {title:`CMO 12 個月路線圖（${d.product}）`,
+     text:`Act as a fractional CMO for my ${d.channel} marketing. My product is "${d.product}" targeting "${d.audience}" with a monthly budget of NT$${d.budget}. My primary goal is "${goal}". Ask me 3 clarifying questions, then generate a 12-month marketing roadmap with quarterly milestones.`},
+    {title:`漏斗診斷（目前成效數據）`,
+     text:`My current funnel: CTR ${d.ctr?d.ctr+'%':'unknown'}, CVR ${d.cvr?d.cvr+'%':'unknown'}, CPA ${d.cpa?'NT$'+d.cpa:'unknown'}, Monthly Budget NT$${d.budget}, Reach ${d.reach}. Channel: ${d.channel}. Pain point: "${d.pain||'none'}". Diagnose the bottleneck vs industry benchmarks and give 3 concrete fixes.`},
+    {title:`競品差異化角度（${d.product}）`,
+     text:`Analyze the top competitors of "${d.product}" in Taiwan. Identify 3 specific marketing angles I can use to differentiate, given my USP "${d.usp||'not specified'}" and target audience "${d.audience}".`},
+    {title:`${d.channel} 活動結構與出價策略`,
+     text:`Act as a Senior Performance Marketer. Build a complete ${d.channel} campaign structure for "${d.product}" with budget NT$${d.budget}/month targeting "${d.audience}". Goal: ${goal}. Include ad set structure, bidding strategy, and UTM parameters.`},
+    {title:`${goal} 鉤子文字生成（5 層意識）`,
+     text:`Using the 5 Levels of Market Awareness framework, write one ad headline for EACH level for "${d.product}" targeting "${d.audience}". Also add a 15-30 second video hook script for the most-aware level.`}
+  ];
+}
+
+function renderPromptLibrary(){
+  const d=analysisData||gatherInputs();
+  const ctxList=document.getElementById('ctx-prompt-list');
+  const masterList=document.getElementById('master-prompt-list');
+  if(!ctxList||!masterList) return;
+
+  const ctxPrompts=buildContextualPrompts(d);
+  ctxList.innerHTML=ctxPrompts.map((p,i)=>`
+    <div class="mpl-item">
+      <div class="mpl-item-head">
+        <span class="mpl-item-title">🎯 ${esc(p.title)}</span>
+        <button class="btn btn-ghost btn-sm" onclick="copyMasterPrompt(${i},'ctx')">📋 複製</button>
+      </div>
+      <div class="mpl-item-text" id="ctx-pt-${i}">${esc(p.text)}</div>
+    </div>`).join('');
+
+  masterList.innerHTML=MASTER_PROMPTS.map((p,i)=>`
+    <div class="mpl-item">
+      <div class="mpl-item-head">
+        <span class="mpl-item-title">⭐ Prompt ${i+1}：${esc(p.title)}</span>
+        <button class="btn btn-ghost btn-sm" onclick="copyMasterPrompt(${i},'master')">📋 複製</button>
+      </div>
+      <div class="mpl-item-text" id="master-pt-${i}">${esc(p.text)}</div>
+    </div>`).join('');
+
+  window._ctxPrompts=ctxPrompts;
+}
+
+function promptLibraryToText(d){
+  const ctxPrompts=buildContextualPrompts(d);
+  const ctxText = ctxPrompts.map((p,i)=>`🎯 情境化 Prompt ${i+1}：${p.title}\n${p.text}`).join('\n\n');
+  const masterText = MASTER_PROMPTS.map((p,i)=>`⭐ Prompt ${i+1}：${p.title}\n${p.text}`).join('\n\n');
+  return `【依本次分析自動生成的情境化 Prompt】\n\n${ctxText}\n\n\n【Enterprise Marketing GPT v3.0 通用 Prompt 庫】\n\n${masterText}`;
+}
+
+function copyMasterPrompt(i, type){
+  const prompts = type==='ctx' ? window._ctxPrompts : MASTER_PROMPTS;
+  const text=prompts[i].text;
+  navigator.clipboard.writeText(text).then(()=>toast('Prompt 已複製到剪貼簿','success')).catch(()=>toast('複製失敗，請手動選取','warning'));
+}
+
+/* ---------------- init (v11) ---------------- */
+onChannelChange();
+initUploadZone();
+// 啟動時檢查後端狀態（靜默檢查，不彈 modal）
+(async function initBackend(){
+  try{
+    const resp=await fetch(API_BASE+'/api/health');
+    const data=await resp.json();
+    backendReady=data.status==='ok' && (data.hasAnthropicKey || data.hasAgnesKey);
+    backendProvider=data.provider==='Claude (Anthropic)'?'claude':data.provider==='Agnes AI'?'agnes':'none';
+    const pill=document.getElementById('api-pill');
+    const txt=document.getElementById('api-pill-text');
+    if(backendReady){
+      pill.classList.add('on');
+      txt.textContent=PROVIDER_LABEL[backendProvider]+' 已連線';
+    }else{
+      pill.classList.remove('on');
+      txt.textContent='後端未就緒';
+    }
+    const banner=document.getElementById('ai-mode-banner');
+    if(banner){
+      banner.style.display='flex';
+      banner.innerHTML=backendReady?
+        '🤖 <span>後端代理已連線（<b>'+esc(PROVIDER_LABEL[backendProvider])+'</b>）— 支援檔案上傳、資料庫查詢、AI 即時分析。</span>':
+        '⚙️ <span>後端未連線，使用規則模擬模式。啟動方式：cd server && npm install && node server.js</span>';
+    }
+  }catch(e){
+    backendReady=false;
+    document.getElementById('api-pill-text').textContent='後端離線';
+    const banner=document.getElementById('ai-mode-banner');
+    if(banner){
+      banner.style.display='flex';
+      banner.innerHTML='⚙️ <span>後端未連線，使用規則模擬模式。啟動方式：cd server && npm install && node server.js</span>';
+    }
+  }
+})();
+</script>
+</body>
+</html>

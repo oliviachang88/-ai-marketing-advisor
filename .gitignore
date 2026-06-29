@@ -1,0 +1,12 @@
+# 相依套件（雲端會自己 npm install，不需上傳）
+node_modules/
+
+# 環境變數含金鑰，絕對不可上傳到 GitHub！金鑰請在 Render 後台設定
+.env
+server/.env
+
+# 系統 / 暫存
+.DS_Store
+Thumbs.db
+*.log
+0628.rar

@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cp \"C:\\\\Users\\\\SSD\\\\Desktop\\\\ai-marketing-advisor-v10_字級調整.html\" \"C:\\\\Users\\\\SSD\\\\Desktop\\\\0628\\\\server\\\\public\\\\index.html\")",
+      "Bash(npm install *)",
+      "Bash(node server.js)",
+      "Bash(curl -s http://localhost:3000/api/health)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000/)",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(taskkill /PID 22296 /F)",
+      "PowerShell(Stop-Process -Id 22296 -Force -ErrorAction SilentlyContinue)",
+      "PowerShell(\"done\")",
+      "Bash(curl -s http://localhost:3000/api/files)",
+      "Bash(curl -s -X POST https://qpdzmhhabukfglypdevy.supabase.co/rest/v1/rpc -H 'apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFwZHptaGhhYnVrZmdseXBkZXZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4MTcwMzEsImV4cCI6MjA5NzM5MzAzMX0.9_HXj4diZJ4NLSaLfp4aYegXHVzV7B0qp47944wpKiE' -H 'Content-Type: application/json')",
+      "Read(//c/Users/SSD/Desktop/**)",
+      "Bash(ls -la *.html)",
+      "Bash(wc -l \"ai-marketing-advisor-v10_字級調整.html\")",
+      "Bash(npm --version)",
+      "Bash(PORT=3000 node server.js)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}, %{size_download} bytes\" http://localhost:3000/)",
+      "Bash(curl -s \"http://localhost:3000/api/files\")",
+      "Bash(curl -s \"http://localhost:3000/api/analyses\")",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}, %{size_download} bytes\\\\n\" http://localhost:3000/)",
+      "Bash(node -e \"const fs=require\\('fs'\\);const h=fs.readFileSync\\('C:/Users/SSD/Desktop/ai-marketing-advisor-v11.html','utf8'\\);const m=h.match\\(/<script>\\([\\\\s\\\\S]*?\\)<\\\\/script>/g\\);console.log\\('script blocks:',m.length\\);console.log\\('file KB:',Math.round\\(h.length/1024\\)\\);\")",
+      "PowerShell(Start-Process \"C:\\\\Users\\\\SSD\\\\Desktop\\\\ai-marketing-advisor-v11.html\")",
+      "PowerShell(\"�w�ιw�]�s�����}��\")",
+      "Bash(curl -s -o /dev/null -w \"PRD.md: %{http_code}\\\\n\" \"http://localhost:3000/docs/PRD.md\")",
+      "Bash(curl -s -o /dev/null -w \"技術文件.md: %{http_code}\\\\n\" \"http://localhost:3000/docs/%E6%8A%80%E8%A1%93%E6%96%87%E4%BB%B6.md\")",
+      "Bash(curl -s -o /dev/null -w \"系統架構圖.html: %{http_code}\\\\n\" \"http://localhost:3000/docs/%E7%B3%BB%E7%B5%B1%E6%9E%B6%E6%A7%8B%E5%9C%96.html\")",
+      "Bash(curl -s -o /dev/null -w \"setup.sql: %{http_code}\\\\n\" \"http://localhost:3000/docs/supabase-setup.sql\")",
+      "Bash(git --version)",
+      "Bash(gh --version)",
+      "Bash(gh auth *)",
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git -c user.email=amy0983995108@gmail.com -c 'user.name=AI Marketing Advisor' commit -q -m 'AI 行銷決策助理 v11 — 後端代理版（可部署） *)",
+      "Bash(grep -i \"\\\\.env$\")"
+    ]
+  }
+}

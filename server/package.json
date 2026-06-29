@@ -1,0 +1,21 @@
+{
+  "name": "ai-marketing-advisor-server",
+  "version": "11.0.0",
+  "description": "AI 行銷決策助理 v11 — 後端代理伺服器",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "@supabase/supabase-js": "^2.49.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.0",
+    "multer": "^1.4.5-lts.1"
+  }
+}

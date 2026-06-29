@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 行銷決策助理 v11 — 系統架構圖</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans TC',system-ui,-apple-system,sans-serif;background:#0F172A;color:#E2E8F0;padding:40px 20px;line-height:1.6}
+.container{max-width:1100px;margin:0 auto}
+h1{font-size:28px;font-weight:800;margin-bottom:6px;background:linear-gradient(135deg,#10B981,#34D399);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sub{color:#94A3B8;font-size:15px;margin-bottom:32px}
+h2{font-size:18px;font-weight:700;color:#34D399;margin:40px 0 16px;padding-bottom:8px;border-bottom:1px solid rgba(148,163,184,.2)}
+svg{width:100%;height:auto;background:rgba(30,41,59,.4);border-radius:16px;padding:20px;border:1px solid rgba(148,163,184,.15)}
+.legend{display:flex;gap:20px;flex-wrap:wrap;margin-top:16px;font-size:14px}
+.legend-item{display:flex;align-items:center;gap:8px}
+.dot{width:14px;height:14px;border-radius:4px;flex-shrink:0}
+.flow-table{width:100%;border-collapse:collapse;margin-top:16px;font-size:14px;background:rgba(30,41,59,.4);border-radius:12px;overflow:hidden}
+.flow-table th{background:rgba(16,185,129,.15);color:#34D399;padding:12px 14px;text-align:left;font-weight:700}
+.flow-table td{padding:10px 14px;border-top:1px solid rgba(148,163,184,.1);color:#CBD5E1}
+.flow-table tr:hover td{background:rgba(16,185,129,.05)}
+.badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:700}
+.badge-local{background:rgba(52,211,153,.2);color:#6EE7B7}
+.badge-cloud{background:rgba(96,165,250,.2);color:#93C5FD}
+.note{background:rgba(217,119,6,.12);border:1px solid rgba(217,119,6,.3);border-radius:10px;padding:14px 18px;margin-top:20px;font-size:14px;color:#FCD34D}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>AI 行銷決策助理 v11 — 系統架構圖</h1>
+  <div class="sub">檔案上傳 × Supabase × 五層分析 × 後端代理架構　｜　2026-06-28</div>
+
+  <h2>① 整體架構</h2>
+  <svg viewBox="0 0 1000 480" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+        <path d="M0,0 L8,3 L0,6 Z" fill="#64748B"/>
+      </marker>
+      <marker id="arrowG" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+        <path d="M0,0 L8,3 L0,6 Z" fill="#10B981"/>
+      </marker>
+    </defs>
+
+    <!-- Browser -->
+    <rect x="40" y="160" width="200" height="160" rx="14" fill="#1E293B" stroke="#34D399" stroke-width="2"/>
+    <text x="140" y="195" text-anchor="middle" fill="#34D399" font-size="16" font-weight="700">🖥️ 瀏覽器（前端）</text>
+    <text x="140" y="222" text-anchor="middle" fill="#94A3B8" font-size="12">index.html</text>
+    <text x="140" y="248" text-anchor="middle" fill="#CBD5E1" font-size="12">・檔案上傳 UI</text>
+    <text x="140" y="270" text-anchor="middle" fill="#CBD5E1" font-size="12">・五層分析顯示</text>
+    <text x="140" y="292" text-anchor="middle" fill="#CBD5E1" font-size="12">・打包下載</text>
+
+    <!-- Backend -->
+    <rect x="400" y="120" width="220" height="240" rx="14" fill="#1E293B" stroke="#60A5FA" stroke-width="2"/>
+    <text x="510" y="152" text-anchor="middle" fill="#60A5FA" font-size="16" font-weight="700">⚙️ Node.js 後端</text>
+    <text x="510" y="174" text-anchor="middle" fill="#94A3B8" font-size="12">server.js (Express)</text>
+    <line x1="420" y1="188" x2="600" y2="188" stroke="rgba(148,163,184,.2)"/>
+    <text x="510" y="210" text-anchor="middle" fill="#CBD5E1" font-size="12">/api/upload（上傳）</text>
+    <text x="510" y="232" text-anchor="middle" fill="#CBD5E1" font-size="12">/api/analyze（分析）</text>
+    <text x="510" y="254" text-anchor="middle" fill="#CBD5E1" font-size="12">/api/files（管理）</text>
+    <text x="510" y="276" text-anchor="middle" fill="#CBD5E1" font-size="12">/api/ai/*（代理）</text>
+    <rect x="420" y="296" width="180" height="48" rx="8" fill="rgba(16,185,129,.1)" stroke="rgba(16,185,129,.3)"/>
+    <text x="510" y="316" text-anchor="middle" fill="#6EE7B7" font-size="11" font-weight="700">🔒 .env</text>
+    <text x="510" y="333" text-anchor="middle" fill="#94A3B8" font-size="10">API Key 安全儲存</text>
+
+    <!-- Supabase -->
+    <rect x="770" y="60" width="190" height="150" rx="14" fill="#1E293B" stroke="#A78BFA" stroke-width="2"/>
+    <text x="865" y="92" text-anchor="middle" fill="#A78BFA" font-size="15" font-weight="700">☁️ Supabase</text>
+    <text x="865" y="118" text-anchor="middle" fill="#CBD5E1" font-size="12">・Storage（檔案）</text>
+    <text x="865" y="140" text-anchor="middle" fill="#CBD5E1" font-size="12">・marketing_files</text>
+    <text x="865" y="162" text-anchor="middle" fill="#CBD5E1" font-size="12">・marketing_analyses</text>
+    <text x="865" y="188" text-anchor="middle" fill="#94A3B8" font-size="11">Postgres + REST API</text>
+
+    <!-- AI -->
+    <rect x="770" y="270" width="190" height="150" rx="14" fill="#1E293B" stroke="#FBBF24" stroke-width="2"/>
+    <text x="865" y="302" text-anchor="middle" fill="#FBBF24" font-size="15" font-weight="700">🤖 AI API</text>
+    <text x="865" y="328" text-anchor="middle" fill="#CBD5E1" font-size="12">・Claude (Anthropic)</text>
+    <text x="865" y="350" text-anchor="middle" fill="#CBD5E1" font-size="12">・Agnes AI</text>
+    <text x="865" y="376" text-anchor="middle" fill="#94A3B8" font-size="11">五層分析 / 文字擷取</text>
+    <text x="865" y="396" text-anchor="middle" fill="#94A3B8" font-size="11">網路搜尋 / 文案生成</text>
+
+    <!-- Arrows -->
+    <line x1="240" y1="230" x2="395" y2="230" stroke="#10B981" stroke-width="2" marker-end="url(#arrowG)"/>
+    <text x="318" y="220" text-anchor="middle" fill="#6EE7B7" font-size="11">HTTP / 檔案</text>
+    <line x1="395" y1="255" x2="240" y2="255" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow)" stroke-dasharray="4"/>
+    <text x="318" y="275" text-anchor="middle" fill="#94A3B8" font-size="11">JSON 回應</text>
+
+    <line x1="620" y1="180" x2="765" y2="140" stroke="#10B981" stroke-width="2" marker-end="url(#arrowG)"/>
+    <text x="700" y="150" text-anchor="middle" fill="#6EE7B7" font-size="11">REST / 儲存</text>
+
+    <line x1="620" y1="300" x2="765" y2="330" stroke="#10B981" stroke-width="2" marker-end="url(#arrowG)"/>
+    <text x="700" y="330" text-anchor="middle" fill="#6EE7B7" font-size="11">HTTPS</text>
+  </svg>
+
+  <div class="legend">
+    <div class="legend-item"><span class="dot" style="background:#34D399"></span>前端（瀏覽器）</div>
+    <div class="legend-item"><span class="dot" style="background:#60A5FA"></span>後端（本機 Node.js）</div>
+    <div class="legend-item"><span class="dot" style="background:#A78BFA"></span>Supabase（雲端）</div>
+    <div class="legend-item"><span class="dot" style="background:#FBBF24"></span>AI API（雲端）</div>
+  </div>
+
+  <h2>② 檔案上傳流程</h2>
+  <svg viewBox="0 0 1000 130" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="a2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#10B981"/></marker>
+    </defs>
+    <g font-size="12" font-weight="700">
+      <rect x="20" y="40" width="150" height="50" rx="10" fill="#1E293B" stroke="#34D399"/>
+      <text x="95" y="62" text-anchor="middle" fill="#34D399">①拖曳上傳</text>
+      <text x="95" y="80" text-anchor="middle" fill="#94A3B8" font-size="10">PDF / JPG</text>
+
+      <rect x="220" y="40" width="150" height="50" rx="10" fill="#1E293B" stroke="#60A5FA"/>
+      <text x="295" y="62" text-anchor="middle" fill="#60A5FA">②後端接收</text>
+      <text x="295" y="80" text-anchor="middle" fill="#94A3B8" font-size="10">Multer</text>
+
+      <rect x="420" y="40" width="150" height="50" rx="10" fill="#1E293B" stroke="#A78BFA"/>
+      <text x="495" y="62" text-anchor="middle" fill="#A78BFA">③存 Storage</text>
+      <text x="495" y="80" text-anchor="middle" fill="#94A3B8" font-size="10">取得公開網址</text>
+
+      <rect x="620" y="40" width="150" height="50" rx="10" fill="#1E293B" stroke="#FBBF24"/>
+      <text x="695" y="62" text-anchor="middle" fill="#FBBF24">④AI 擷取文字</text>
+      <text x="695" y="80" text-anchor="middle" fill="#94A3B8" font-size="10">Claude 讀 PDF/圖</text>
+
+      <rect x="820" y="40" width="150" height="50" rx="10" fill="#1E293B" stroke="#A78BFA"/>
+      <text x="895" y="62" text-anchor="middle" fill="#A78BFA">⑤寫入資料表</text>
+      <text x="895" y="80" text-anchor="middle" fill="#94A3B8" font-size="10">marketing_files</text>
+
+      <line x1="170" y1="65" x2="218" y2="65" stroke="#10B981" stroke-width="2" marker-end="url(#a2)"/>
+      <line x1="370" y1="65" x2="418" y2="65" stroke="#10B981" stroke-width="2" marker-end="url(#a2)"/>
+      <line x1="570" y1="65" x2="618" y2="65" stroke="#10B981" stroke-width="2" marker-end="url(#a2)"/>
+      <line x1="770" y1="65" x2="818" y2="65" stroke="#10B981" stroke-width="2" marker-end="url(#a2)"/>
+    </g>
+  </svg>
+
+  <h2>③ 分析資料來源優先邏輯</h2>
+  <svg viewBox="0 0 1000 180" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="a3" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#10B981"/></marker>
+    </defs>
+    <g font-size="13" font-weight="700">
+      <rect x="60" y="70" width="180" height="60" rx="12" fill="rgba(96,165,250,.12)" stroke="#60A5FA" stroke-width="2"/>
+      <text x="150" y="95" text-anchor="middle" fill="#93C5FD">①查資料庫歷史</text>
+      <text x="150" y="116" text-anchor="middle" fill="#94A3B8" font-size="11">marketing_analyses</text>
+
+      <rect x="400" y="70" width="180" height="60" rx="12" fill="rgba(52,211,153,.12)" stroke="#34D399" stroke-width="2"/>
+      <text x="490" y="95" text-anchor="middle" fill="#6EE7B7">②查本次上傳</text>
+      <text x="490" y="116" text-anchor="middle" fill="#94A3B8" font-size="11">marketing_files</text>
+
+      <rect x="740" y="70" width="180" height="60" rx="12" fill="rgba(251,191,36,.12)" stroke="#FBBF24" stroke-width="2"/>
+      <text x="830" y="95" text-anchor="middle" fill="#FCD34D">③網路搜尋</text>
+      <text x="830" y="116" text-anchor="middle" fill="#94A3B8" font-size="11">AI web_search</text>
+
+      <line x1="240" y1="100" x2="398" y2="100" stroke="#10B981" stroke-width="2" marker-end="url(#a3)"/>
+      <text x="319" y="90" text-anchor="middle" fill="#94A3B8" font-size="11">沒有 →</text>
+      <line x1="580" y1="100" x2="738" y2="100" stroke="#10B981" stroke-width="2" marker-end="url(#a3)"/>
+      <text x="659" y="90" text-anchor="middle" fill="#94A3B8" font-size="11">都沒有 →</text>
+
+      <text x="500" y="30" text-anchor="middle" fill="#34D399" font-size="14">找到資料就優先使用，逐層降級</text>
+    </g>
+  </svg>
+
+  <h2>④ 本機 vs 雲端</h2>
+  <table class="flow-table">
+    <tr><th>元件</th><th>位置</th><th>說明</th></tr>
+    <tr><td>前端網頁 index.html</td><td><span class="badge badge-local">本機</span></td><td>由本機後端送出</td></tr>
+    <tr><td>後端伺服器 server.js</td><td><span class="badge badge-local">本機</span></td><td>跑在 localhost:3000</td></tr>
+    <tr><td>API Key（.env）</td><td><span class="badge badge-local">本機</span></td><td>不外流，前端看不到</td></tr>
+    <tr><td>Supabase 資料庫/儲存</td><td><span class="badge badge-cloud">雲端</span></td><td>免費版雲端服務</td></tr>
+    <tr><td>AI 分析（Claude/Agnes）</td><td><span class="badge badge-cloud">雲端</span></td><td>呼叫雲端 AI API</td></tr>
+  </table>
+
+  <div class="note">
+    💡 <b>核心設計原則</b>：所有對外部服務（Supabase、AI API）的呼叫都經過<b>後端代理</b>，前端永遠不接觸任何金鑰 — 這是 v11 相較純前端 v10 最重要的安全升級。
+  </div>
+</div>
+</body>
+</html>

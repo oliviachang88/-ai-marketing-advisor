@@ -1,0 +1,20 @@
+# Render 部署藍圖（Blueprint）
+# 在 Render 點「New → Blueprint」並連到此 repo，會自動讀取本檔。
+# 環境變數（金鑰）為安全起見設為 sync:false，需在 Render 後台手動填入。
+services:
+  - type: web
+    name: ai-marketing-advisor
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: AGNES_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
